@@ -17,9 +17,13 @@
  *
  * 依赖 jsdom 而不是 Playwright：不需要下载浏览器，几十秒跑完。
  */
+import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { JSDOM } from 'jsdom';
+
+const require = createRequire(import.meta.url);
+const jsdomVersion = require('jsdom/package.json').version;
 
 const BASE = process.env.KV_BASE || 'http://127.0.0.1:8080';
 const USER = process.env.KV_USER || 'demo';
@@ -103,11 +107,21 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+let currentNode = null;
+
 function mount() {
   const node = document.createElement('div');
   node.className = 'viewport';
   document.body.append(node);
+  currentNode = node;
   return node;
+}
+
+/** 失败时贴一份最小的 DOM 现场，方便在没有日志下载权限时定位。 */
+function domSnapshot() {
+  const node = currentNode;
+  if (!node) return 'dom: 没有挂载节点';
+  return `dom: connected=${node.isConnected} children=${node.childElementCount} html=${node.innerHTML.length}B`;
 }
 
 function context(params = [], overrides = {}) {
@@ -224,7 +238,8 @@ function annotate(kind, message) {
 }
 
 async function main() {
-  console.log(`node ${process.version} · base ${BASE} · user ${USER}`);
+  console.log(`node ${process.version} · jsdom ${jsdomVersion} · base ${BASE} · user ${USER}`);
+  annotate('notice', `ui-smoke 环境：node ${process.version} / jsdom ${jsdomVersion}`);
   await login();
   await makeDom();
   for (const run of CASES) await run();
@@ -237,7 +252,7 @@ async function main() {
       failed += 1;
       const detail = item.error?.stack?.split('\n').slice(0, 4).join(' | ') || item.error;
       console.log(`    ${detail}`);
-      annotate('error', `ui-smoke ${item.name}: ${detail}`);
+      annotate('error', `ui-smoke ${item.name}: ${detail} | ${domSnapshot()}`);
     }
   }
   console.log(`\n${results.length - failed}/${results.length} 通过`);
