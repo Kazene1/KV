@@ -58,8 +58,17 @@ jobs:
       - name: 启动后端
         run: |
           cd backend
-          KV_HOME=../.devhome nohup ../.venv/bin/python -m uvicorn app.main:app --port 8080 > /tmp/kv.log 2>&1 &
-          for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/api/health && break; sleep 1; done
+          KV_HOME=../.devhome nohup python -m uvicorn app.main:app --port 8080 --log-level warning > /tmp/kv.log 2>&1 &
+          for _ in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:8080/api/health > /dev/null; then
+              echo "后端已就绪"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "后端 40 秒内没有起来" >&2
+          cat /tmp/kv.log >&2
+          exit 1
 
       - name: 界面冒烟
         env:
