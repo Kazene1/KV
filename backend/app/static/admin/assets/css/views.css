@@ -74,7 +74,7 @@
   color: var(--kv-color-ink);
 }
 
-.editor__main textarea[name='content'] {
+.editor__body {
   width: 100%;
   min-height: 56vh;
   padding: var(--kv-space-4) 0;
@@ -87,7 +87,7 @@
   resize: vertical;
 }
 
-.editor__main textarea[name='content']:focus {
+.editor__body:focus {
   outline: none;
 }
 
@@ -325,4 +325,15 @@
   justify-content: flex-start;
   flex-wrap: wrap;
   margin-top: var(--kv-space-3);
+}
+
+/* 添加管理员：字段标注和操作对齐，小屏可自然换行。 */
+.account-create {
+  align-items: flex-end;
+  margin-bottom: 0;
+}
+
+.account-create .field {
+  flex: 1 1 12rem;
+  margin-bottom: 0;
 }

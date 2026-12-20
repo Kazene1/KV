@@ -105,7 +105,7 @@ export async function render(container, ctx) {
         <div class="md-toolbar">
           ${TOOLS.map(([action, label]) => `<button type="button" data-md="${action}">${label}</button>`).join('')}
         </div>
-        <textarea name="content" spellcheck="false" placeholder="用 Markdown 写作；⌘/Ctrl + S 保存，Tab 缩进两格。" aria-label="正文">${esc(post.content)}</textarea>
+        <textarea class="editor__body" name="content" spellcheck="false" placeholder="用 Markdown 写作；⌘/Ctrl + S 保存，Tab 缩进两格。" aria-label="正文">${esc(post.content)}</textarea>
         <div class="editor__status">
           <span id="word-count"></span>
           <span>Markdown · 由 Hugo 渲染</span>

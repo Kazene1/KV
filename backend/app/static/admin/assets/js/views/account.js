@@ -71,10 +71,16 @@ export async function render(container, ctx) {
           </tbody>
         </table>
       </div>
-      <form class="toolbar mt-4" id="create-user">
-        <input name="username" placeholder="新管理员用户名" required minlength="1" maxlength="32">
-        <input name="password" type="password" placeholder="初始密码（至少 8 位）" minlength="8" required>
-        <button class="btn btn--small" type="submit">添加管理员</button>
+      <form class="toolbar mt-4 account-create" id="create-user">
+        <div class="field">
+          <label for="create-username">新管理员用户名</label>
+          <input id="create-username" name="username" autocomplete="off" required minlength="1" maxlength="32">
+        </div>
+        <div class="field">
+          <label for="create-password">初始密码（至少 8 位）</label>
+          <input id="create-password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+        </div>
+        <button class="btn" type="submit">添加管理员</button>
       </form>
     </div>
 

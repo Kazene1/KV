@@ -55,6 +55,8 @@
   --kv-sidebar-width: 232px;
   --kv-content-max: 1120px;
   --kv-topbar-height: 60px;
+  --kv-control-height: 40px;
+  --kv-textarea-height: 96px;
 }
 
 /* ------------------------------------------------------------------ 浅色 */

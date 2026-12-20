@@ -106,14 +106,18 @@ kv build                     # 前台跑一次构建，直接打印 hugo 输出
 | 后台打不开但博客正常 | `http://127.0.0.1:8080/admin/` 应急入口（SSH 隧道），检查 admin 域名解析与证书 |
 | 图片 404 | 媒体文件被删或权限异常：`ls -l /opt/kv/data/media/`，属主应为 `kv:kv` |
 | 登录一直 429 | 登录限流 8 次/5 分钟（IP+用户名）；等窗口过去或重启服务 |
-| 安装时「Caddy 配置应用失败 / reload 失败」 | 先看 `journalctl -u caddy -n 50`：常见是 80/443 被别的程序占用、`/var/log/caddy` 不可写、或机器根本不是 systemd（容器）。修好后 `sudo kv-site-apply` 重试，不必重跑安装；安装脚本遇到这种情况会继续装完并打印原因 |
+| 安装时「Caddy 配置应用失败 / reload 失败」 | 先看 `journalctl -u caddy -n 50`：常见是 80/443 被别的程序占用、`/var/log/caddy` 不可写、或机器根本不是 systemd（容器）。修好后 `sudo kv-site-apply` 重试，不必重跑安装；安装脚本会在结尾给出本次日志路径 |
 | 访客统计不增长 |  前台脚本被广告插件拦截（广告插件）、或 `localStorage.kv-no-track=1` |
 
-## 安装过程卡在 Caddy
+## 安装日志与 Caddy 故障
 
-安装脚本从 v2 起**不会**因为 Caddy 配置失败而中断：它会打印 `systemctl status` 与
-`journalctl -u caddy` 的现场，继续把后端服务起好、站点构建好，最后在结尾用红字提醒
-「Caddy 配置没有生效」。
+安装默认只在终端显示交互提示、五个阶段和结尾摘要。依赖安装、构建、服务与
+Caddy 应用的详细输出记录在摘要指向的 `/var/log/kv-install.*.log`（仅 root 可读）。
+需要实时展开时，用 `sudo KV_VERBOSE=1 bash install.sh`；升级仍需加 `KV_ALLOW_REINSTALL=1`。
+授权码只在终端摘要里显示，不写入安装日志，请勿分享。
+
+Caddy **配置应用**失败会保留前端配置回滚日志，并在结尾说明后端已就绪、域名还未切换。
+包安装或服务无法启动等致命错误会停止安装并显示日志尾部。
 
 恢复步骤：
 
