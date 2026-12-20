@@ -27,11 +27,9 @@ default would build a second English tree).
 
 ### KV 的前台配色与本地化接入
 
-保留上游 `Theme` 与 `modeWatcher()` 实现，不修改 JS bundle。
+保留上游 `Theme`、Bootstrap Dropdown 与 `modeWatcher()` 实现，不修改 JS bundle。
 `head.html` 和 `js-selector.html` 用 Hugo 的资源指纹发布配色及页面 bundle，
-避免部署后 HTML 与缓存的旧 JS 混用。`sidebar.html` 的配色按钮使用原生 `details/summary`
-展开菜单，不依赖 Bootstrap Dropdown。`site/assets/kv/theme-menu.*` 保留主题样式，
-并在主题脚本或浏览器存储不可用时提供回退。
+避免部署后 HTML 与缓存的旧 JS 混用。`sidebar.html` 只补本地化按钮提示和初始 ARIA 状态。
 `topbar.html` 的分类、标签和归档复用 `display-title`（KV 覆盖），与正文标题及面包屑统一。
 本地日期包位于 `site/static/assets/kv/dayjs/`（Day.js 1.11.13，MIT）；
 `js-selector.html` 为两种中文追加 `zh` 别名，兼容上游只取 HTML 语言前两位的日期格式化器。

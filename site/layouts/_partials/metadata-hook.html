@@ -3,7 +3,3 @@
 <link rel="stylesheet" href="{{ "assets/fonts/mono.css" | relURL }}">
 <link rel="stylesheet" href="{{ "assets/kv/typography.css" | relURL }}">
 <script src="{{ "assets/kv/footer-year.js" | relURL }}" defer></script>
-{{- if not (in (slice "light" "dark") (.Site.Params.theme_mode | default "")) }}
-<link rel="stylesheet" href="{{ (resources.Get "kv/theme-menu.css" | fingerprint).RelPermalink }}">
-<script defer src="{{ (resources.Get "kv/theme-menu.js" | fingerprint).RelPermalink }}"></script>
-{{- end }}

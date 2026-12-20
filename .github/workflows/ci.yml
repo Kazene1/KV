@@ -75,7 +75,7 @@ jobs:
           KV_USER: demo
           KV_PASSWORD: demo-password-123
         run: |
-          node --test scripts/test-footer-year.mjs scripts/test-theme-menu.mjs
+          node --test scripts/test-footer-year.mjs
           npm run ui:smoke
 
       - name: 后端日志
