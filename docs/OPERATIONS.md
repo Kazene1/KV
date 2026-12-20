@@ -73,8 +73,11 @@ sudo kv reset-password --username admin
 2. 通过 `sudo /usr/local/bin/kv-site-apply` 重新生成 `/etc/caddy/Caddyfile` 并 `reload`
 3. 触发一次站点重建（`baseURL` 变了）
 
-Caddyfile 生成失败会自动回滚到上一份，错误信息会显示在后台。
-手动执行：`kv site apply`。
+生效顺序是 `reload` →（失败则）`restart` →（仍失败则）回滚到上一份并把 caddy
+的 journal 附在错误信息里。所以「reload 失败」不等于新配置有错：首装、升级、
+或 Caddy 当时没在运行时，重启一次就好了；真正起不来才会回滚，且不会把线上打挂。
+
+手动执行：`kv site apply`（等价于 `sudo kv-site-apply`）。
 
 TLS 三种模式：
 
@@ -87,7 +90,7 @@ TLS 三种模式：
 ## 排查
 
 ```bash
-kv status                    # 服务、域名、最近构建结果
+kv status                    # 服务、Caddy、域名、最近构建结果
 kv logs 200                  # 后端日志
 journalctl -u caddy -n 100   # Caddy 日志
 /opt/kv/site/public/         # 静态产物；缺 index.html 说明构建失败
@@ -103,7 +106,31 @@ kv build                     # 前台跑一次构建，直接打印 hugo 输出
 | 后台打不开但博客正常 | `http://127.0.0.1:8080/admin/` 应急入口（SSH 隧道），检查 admin 域名解析与证书 |
 | 图片 404 | 媒体文件被删或权限异常：`ls -l /opt/kv/data/media/`，属主应为 `kv:kv` |
 | 登录一直 429 | 登录限流 8 次/5 分钟（IP+用户名）；等窗口过去或重启服务 |
+| 安装时「Caddy 配置应用失败 / reload 失败」 | 先看 `journalctl -u caddy -n 50`：常见是 80/443 被别的程序占用、`/var/log/caddy` 不可写、或机器根本不是 systemd（容器）。修好后 `sudo kv-site-apply` 重试，不必重跑安装；安装脚本遇到这种情况会继续装完并打印原因 |
 | 访客统计不增长 |  前台脚本被广告插件拦截（广告插件）、或 `localStorage.kv-no-track=1` |
+
+## 安装过程卡在 Caddy
+
+安装脚本从 v2 起**不会**因为 Caddy 配置失败而中断：它会打印 `systemctl status` 与
+`journalctl -u caddy` 的现场，继续把后端服务起好、站点构建好，最后在结尾用红字提醒
+「Caddy 配置没有生效」。
+
+恢复步骤：
+
+```bash
+journalctl -u caddy -n 50 --no-pager     # 真正的原因通常在这一行
+ss -tlnp | grep -E ':(80|443)\b'         # 端口被谁占了
+sudo kv-site-apply                        # 修好后重试，无需重跑安装
+```
+
+如果是容器/没有 systemd 的机器，请改在有 systemd 的 VPS 上装，或 `KV_SKIP_CADDY=1`
+自行反代（配置片段见下一节）。
+
+在修复发布前已经装上、但卡在 Caddy 那一步的机器，重跑一次即可续装（保留数据）：
+
+```bash
+sudo KV_ALLOW_REINSTALL=1 bash install.sh
+```
 
 ## 换用 Nginx（不用 Caddy）
 

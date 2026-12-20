@@ -39,7 +39,9 @@ case "$cmd" in
       && echo "服务：运行中" || echo "服务：未运行"
     if need_home; then py '
 from app import settings
+from app.deploy import caddy
 from app.services import hugo
+print(caddy.status()["message"])
 cfg = settings.config()
 state = hugo.stored_state()
 print(f"博客域名：{cfg.blog_host or "(未配置)"}")
