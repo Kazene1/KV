@@ -8,12 +8,12 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 
 from ..deps import require_admin, same_origin
-from . import accounts, auth, backup, comments, dashboard, media, posts, settings, site, visitors
+from . import accounts, auth, backup, cloudflare, comments, dashboard, media, posts, settings, site, visitors
 
 router = APIRouter()
 router.include_router(auth.router)
 
 protected = APIRouter(dependencies=[Depends(require_admin), Depends(same_origin)])
-for module in (dashboard, posts, media, comments, visitors, settings, site, backup, accounts):
+for module in (dashboard, posts, media, comments, visitors, settings, site, backup, accounts, cloudflare):
     protected.include_router(module.router)
 router.include_router(protected)

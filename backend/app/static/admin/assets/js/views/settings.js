@@ -7,11 +7,13 @@
  *   renderBuild    只读 + 触发构建（/api/admin/site/build）
  */
 import { api } from '../api.js';
+import { renderCloudflare } from '../components/cloudflare.js';
 import { busy, delegate, esc, fmtDate, modal, pageHead, toast } from '../ui.js';
 
 const TABS = [
   ['content', '内容与外观'],
   ['domain', '域名与访问'],
+  ['cloudflare', 'Cloudflare CDN'],
   ['build', '站点构建'],
 ];
 
@@ -26,6 +28,14 @@ const TLS_MODES = [
   ['auto', "Let's Encrypt 自动证书（推荐）"],
   ['internal', 'Caddy 自签证书（Cloudflare Full 模式）'],
   ['off', '只用 HTTP（Cloudflare Flexible）'],
+];
+
+const ORIGIN_TLS_MODES = [
+  ['inherit', '沿用默认配置'],
+  ['auto', '自动公共证书 · Full (strict) 或直连'],
+  ['origin', 'Cloudflare Origin CA · Full (strict)'],
+  ['internal', 'Caddy 内部证书 · Full（非严格）'],
+  ['off', 'HTTP 回源 · Flexible（不推荐）'],
 ];
 
 export async function render(container, ctx) {
@@ -46,6 +56,7 @@ export async function render(container, ctx) {
   const panels = {
     content: () => renderContent(panel, settings.values),
     domain: () => renderDomain(panel, site),
+    cloudflare: () => renderCloudflare(panel, site),
     build: () => renderBuild(panel, settings.build),
   };
   const paint = (tab) => {
@@ -229,11 +240,16 @@ function renderDomain(panel, site) {
 
       ${section(
         'HTTPS',
-        '证书由 Caddy 负责；改完点保存，会重新生成 Caddyfile 并 reload。',
+        '分别配置 Caddy 的回源协议和证书。对外 HTTPS 用于生成访问链接，不决定覆盖后的源站协议。',
         `<div class="form-grid">
-          ${select({ name: 'tls_mode', label: '证书方式', value: site.tls_mode, options: TLS_MODES })}
+          ${select({ name: 'tls_mode', label: '默认源站证书方式', value: site.tls_mode, options: TLS_MODES })}
           ${field({ name: 'email', label: '证书通知邮箱', type: 'email', value: site.email, hint: '只在申请 Let’s Encrypt 证书时用到。' })}
+          ${select({ name: 'blog_origin_tls', label: '博客回源 TLS', value: site.blog_origin_tls || 'inherit', options: ORIGIN_TLS_MODES })}
+          ${select({ name: 'admin_origin_tls', label: '后台回源 TLS', value: site.admin_origin_tls || 'inherit', options: ORIGIN_TLS_MODES })}
+          ${field({ name: 'blog_origin_port', label: '博客回源端口（0 = 默认）', type: 'number', value: site.blog_origin_port ?? 0, attrs: 'min="0" max="65535"' })}
+          ${field({ name: 'admin_origin_port', label: '后台回源端口（0 = 默认）', type: 'number', value: site.admin_origin_port ?? 0, attrs: 'min="0" max="65535"' })}
         </div>
+        <p class="field__hint">未设置独立后台域名时，后台必须沿用默认（与博客共用回源）。Origin CA 证书须先部署到服务器；此处不会修改 Cloudflare 的 DNS 或 SSL/TLS 设置。</p>
         <label class="checkbox mt-2"><input type="checkbox" name="https" ${site.https ? 'checked' : ''}>对外站点使用 HTTPS</label>`
       )}
 
@@ -257,6 +273,10 @@ function renderDomain(panel, site) {
           blog_host: data.get('blog_host'),
           admin_host: data.get('admin_host'),
           tls_mode: data.get('tls_mode'),
+          blog_origin_tls: data.get('blog_origin_tls'),
+          admin_origin_tls: data.get('admin_origin_tls'),
+          blog_origin_port: Number(data.get('blog_origin_port')),
+          admin_origin_port: Number(data.get('admin_origin_port')),
           email: data.get('email'),
           https: data.get('https') === 'on',
         });

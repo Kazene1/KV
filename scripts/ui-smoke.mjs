@@ -187,13 +187,41 @@ const CASES = [
     assert(node.querySelector('.card'), '页面没有渲染出卡片');
   }),
 
-  check('后台导航只展示核心功能', async () => {
+  check('后台导航包含已接通的模块', async () => {
     const response = await fetch(`${BASE}/admin/`);
     assert(response.ok, '后台入口不可访问');
     const { document: page } = new JSDOM(await response.text()).window;
     const routes = [...page.querySelectorAll('#nav [data-route]')].map((link) => link.dataset.route);
-    assert(routes.join(',') === 'dashboard,posts,media,comments,settings,backup,account', `导航不匹配：${routes}`);
+    assert(routes.join(',') === 'dashboard,posts,media,comments,presentation,settings,visitors,backup,account', `导航不匹配：${routes}`);
     assert(page.querySelectorAll('a[aria-label="打开博客"]').length === 1, '打开博客入口重复');
+  }),
+
+  check('公告与友链表单及排序', async () => {
+    const view = await load('views/presentation.js');
+    const node = mount();
+    await view.render(node, context(['presentation']));
+    assert(node.querySelector('[name="announcement"]'), '缺少公告输入框');
+    const list = node.querySelector('#friend-links');
+    const add = node.querySelector('#add-friend');
+    const initialLength = list.children.length;
+    add.click();
+    add.click();
+    assert(list.children.length === initialLength + 2, '友链没有添加到表单');
+    const last = list.lastElementChild;
+    last.querySelector('[data-action="up"]').click();
+    assert(last.nextElementSibling === list.lastElementChild, '友链没有上移');
+    last.querySelector('[data-action="remove"]').click();
+    assert(!list.contains(last), '友链没有移除');
+  }),
+
+  check('访问统计、记录筛选与封禁表单', async () => {
+    const view = await load('views/visitors.js');
+    const node = mount();
+    await view.render(node, context(['visitors']));
+    assert(node.querySelector('#visit-settings [name="enabled"]'), '缺少统计开关');
+    assert(node.querySelectorAll('.traffic-series meter').length === 14, '缺少统计序列');
+    assert(node.querySelector('#visit-results').textContent.trim(), '未渲染访问记录');
+    assert(node.querySelector('#ban-form [name="cidr"]'), '缺少封禁表单');
   }),
 
   check('设置：内容面板 + Tab 切换', async () => {
@@ -213,6 +241,16 @@ const CASES = [
     await view.render(node, context(['settings', 'domain']));
     assert(node.querySelector('#domain-form'), '缺少域名表单');
     assert(node.querySelector('#tls_mode'), '缺少 TLS 选项');
+    assert(node.querySelector('#blog_origin_tls'), '缺少博客回源 TLS');
+    assert(node.querySelector('#admin_origin_tls'), '缺少后台回源 TLS');
+  }),
+
+  check('设置：Cloudflare CDN 面板', async () => {
+    const view = await load('views/settings.js');
+    const node = mount();
+    await view.render(node, context(['settings', 'cloudflare']));
+    assert(node.querySelector('#cf-token [type="password"]'), '缺少 Token 输入');
+    assert(node.querySelector('#cf-bind [data-detect-ip]'), '缺少公网 IP 探测入口');
   }),
 
   check('设置：构建面板 + 触发构建', async () => {

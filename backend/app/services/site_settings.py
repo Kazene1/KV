@@ -7,12 +7,15 @@ import re
 from typing import Any, Dict
 
 from .. import clock, db
+from .presentation import validate_friend_links
 
 #: key -> (类型, 默认值)。类型决定后台保存时的校验方式。
 FIELDS: Dict[str, tuple[type, Any]] = {
     "title": (str, "我的博客"),
     "subtitle": (str, ""),
     "description": (str, ""),
+    "announcement": (str, ""),
+    "friend_links": (list, []),
     "author": (str, "站长"),
     "email": (str, ""),
     "avatar_media_id": (int, 0),
@@ -25,6 +28,7 @@ FIELDS: Dict[str, tuple[type, Any]] = {
     "comments_enabled": (bool, True),
     "comments_review": (bool, True),
     "comments_page_size": (int, 20),
+    "visits_enabled": (bool, False),
     "visits_retention_days": (int, 90),
 }
 
@@ -62,6 +66,10 @@ def _validate(key: str, value: Any) -> Any:
         value = value.strip()[:120]
     elif key == "description":
         value = value.strip()[:300]
+    elif key == "announcement":
+        value = value.strip()[:500]
+    elif key == "friend_links":
+        value = validate_friend_links(value)
     elif key == "email":
         value = value.strip()[:120]
         if value and "@" not in value:

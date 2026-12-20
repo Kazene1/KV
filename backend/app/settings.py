@@ -42,6 +42,9 @@ for _directory in (DATA_DIR, MEDIA_DIR, THUMBS_DIR, SITE_PUBLIC_DIR):
     _directory.mkdir(parents=True, exist_ok=True)
 
 
+ORIGIN_TLS_MODES = ("inherit", "auto", "internal", "origin", "off")
+
+
 @dataclass(frozen=True)
 class InstallConfig:
     """config.json 的类型化视图。"""
@@ -51,6 +54,10 @@ class InstallConfig:
     app_port: int = 8080
     https: bool = True
     tls_mode: str = "auto"  # auto | internal | off
+    blog_origin_tls: str = "inherit"
+    admin_origin_tls: str = "inherit"
+    blog_origin_port: int = 0
+    admin_origin_port: int = 0
     email: str = ""
     setup_token: str = ""
 
@@ -67,6 +74,10 @@ class InstallConfig:
             "app_port": self.app_port,
             "https": self.https,
             "tls_mode": self.tls_mode,
+            "blog_origin_tls": self.blog_origin_tls,
+            "admin_origin_tls": self.admin_origin_tls,
+            "blog_origin_port": self.blog_origin_port,
+            "admin_origin_port": self.admin_origin_port,
             "email": self.email,
             "setup_token": self.setup_token,
         }
@@ -87,12 +98,25 @@ def _coerce(raw: dict) -> InstallConfig:
     except (TypeError, ValueError):
         port = 8080
     tls = text("tls_mode", "auto").lower()
+
+    def origin(key: str) -> str:
+        value = text(key).lower()
+        return value if value in ORIGIN_TLS_MODES else "inherit"
+
+    def origin_port(key: str) -> int:
+        value = raw.get(key, 0)
+        return value if type(value) is int and 0 <= value <= 65535 else 0
+
     return InstallConfig(
         blog_host=text("blog_host"),
         admin_host=text("admin_host"),
         app_port=port if 1 <= port <= 65535 else 8080,
         https=bool(raw.get("https", True)),
         tls_mode=tls if tls in ("auto", "internal", "off") else "auto",
+        blog_origin_tls=origin("blog_origin_tls"),
+        admin_origin_tls=origin("admin_origin_tls"),
+        blog_origin_port=origin_port("blog_origin_port"),
+        admin_origin_port=origin_port("admin_origin_port"),
         email=text("email"),
         setup_token=text("setup_token"),
     )

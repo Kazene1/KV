@@ -39,6 +39,9 @@
        "N/total" so each page has a distinct h1 in any language (the theme
        ships no translation key for "page"). */ -}}
 <h1 class="visually-hidden">{{ site.Title }}{{ with $pag }}{{ if gt .PageNumber 1 }} — {{ .PageNumber }}/{{ .TotalPages }}{{ end }}{{ end }}</h1>
+{{- with site.Params.kv.announcement }}
+<p class="kv-announcement border rounded-3 p-3 mb-3 text-break">{{ . }}</p>
+{{- end }}
 <div id="post-list" class="flex-grow-1 px-xl-1">
   {{- range $i, $p := $posts }}
   {{ partial "post-card.html" (dict "page" $p "priority" (eq $i 0)) }}

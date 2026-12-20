@@ -4,7 +4,7 @@ import { emptyState, esc, fmtBytes, fmtDate, fmtNumber, pageHead } from '../ui.j
 
 export async function render(container) {
   const data = await api.get('/api/admin/dashboard');
-  const { posts, comments, media, build } = data;
+  const { posts, comments, media, build, visits } = data;
 
   const buildBadge = build.running
     ? '<span class="badge badge--warn">构建中…</span>'
@@ -22,6 +22,7 @@ export async function render(container) {
       <div class="row-actions">
         <a class="btn" href="#/editor">写新文章</a>
         <a class="btn btn--ghost" href="#/posts">管理内容</a>
+        <a class="btn btn--ghost" href="#/presentation">编辑首页公告</a>
       </div>
     </section>
     <div class="grid-cards mt-4">
@@ -41,6 +42,15 @@ export async function render(container) {
         <span class="stat__extra">占用 ${fmtBytes(media.bytes)}</span>
       </div>
     </div>
+
+    <section class="card mt-4">
+      <div class="card__head"><h3>访问概况</h3><a class="muted small" href="#/visitors">查看访问统计</a></div>
+      <div class="traffic-summary">
+        <div><span class="stat__label">今日浏览</span><strong class="stat__value">${fmtNumber(visits.today)}</strong></div>
+        <div><span class="stat__label">近 7 天浏览</span><strong class="stat__value">${fmtNumber(visits.week)}</strong></div>
+        <div><span class="stat__label">近 7 天独立 IP</span><strong class="stat__value">${fmtNumber(visits.week_visitors)}</strong></div>
+      </div>
+    </section>
 
     <div class="split mt-4">
       <div class="card">
