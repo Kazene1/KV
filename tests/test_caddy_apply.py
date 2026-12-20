@@ -168,3 +168,10 @@ def test_static_routes_defer_index_and_not_found_to_file_server():
     assert "try_files" not in rendered
     assert "handle {\n\t\tfile_server\n\t}" in rendered
     assert "handle_errors 404 {\n\t\trewrite * /404.html\n\t\tfile_server" in rendered
+
+
+def test_chirpy_cache_config_and_search_index_are_revalidated():
+    rendered = caddy.render()
+    assert "not path /assets/js/data/*" in rendered
+    assert "@mutableAssets path /assets/js/data/* /sw.min.js /app.min.js" in rendered
+    assert 'header @mutableAssets Cache-Control "no-cache"' in rendered

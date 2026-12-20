@@ -23,7 +23,14 @@ blog.example.com {
 		X-Frame-Options "SAMEORIGIN"
 		-Server
 	}
-	header /assets/* Cache-Control "public, max-age=604800"
+	@staticAssets {
+		path /assets/*
+		not path /assets/js/data/*
+	}
+	header @staticAssets Cache-Control "public, max-age=604800"
+	@mutableAssets path /assets/js/data/* /sw.min.js /app.min.js
+	header @mutableAssets Cache-Control "no-cache"
+	header /js/dist/* Cache-Control "public, max-age=604800, immutable"
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	log {
 		output stderr

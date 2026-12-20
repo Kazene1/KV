@@ -1,0 +1,8 @@
+theme:
+  switch_mode: "切換配色：淺色、深色或跟隨系統"
+not_found:
+  title: "找不到頁面"
+navigation:
+  sidebar: "側欄"
+  topbar: "頂端導覽"
+  breadcrumb: "麵包屑導覽"

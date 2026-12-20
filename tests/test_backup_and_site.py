@@ -163,7 +163,18 @@ def test_full_build_renders_post(admin_client):
     assert "id=avatar" in index or 'id="avatar"' in index
     assert "fontawesome-free/css/all.min.css" in index
     assert "web-app-manifest-192x192.png" in index
-    assert "404</h1>" in (public / "404.html").read_text(encoding="utf-8")
+    assert "404 · 页面未找到</h1>" in (public / "404.html").read_text(encoding="utf-8")
+    for section, label, bundle in (("categories", "分类", "categories"), ("tags", "标签", "commons")):
+        page = (public / section / "index.html").read_text(encoding="utf-8")
+        assert f"<h1 class=dynamic-title>{label}</h1>" in page
+        assert re.search(rf"id=breadcrumb[^>]*>.*?<span>{label}</span>", page, re.DOTALL)
+        assert "切换配色：浅色、深色或跟随系统" in page
+        for key in ("theme", bundle):
+            asset = re.search(rf"/js/dist/{key}\.min\.[a-f0-9]{{64}}\.js", page)
+            assert asset is not None
+            assert (public / asset[0].lstrip("/")).is_file()
+    assert "/assets/kv/dayjs/zh-cn.js" in index
+    assert "/assets/kv/dayjs/zh-alias.js" in index
     icon = public / "assets/lib/fontawesome-free/webfonts/fa-solid-900.woff2"
     assert icon.stat().st_mode & 0o777 == 0o644
     assert icon.parent.stat().st_mode & 0o777 == 0o755
@@ -210,3 +221,25 @@ def test_footer_build_fallback_uses_site_year_and_preserves_custom_text(admin_cl
     assert "手工写的 2020" in page
     assert 'href="https://beian.miit.gov.cn/"' in page
     assert "测试备案" in page
+
+
+@pytest.mark.skipif(hugo.find_hugo() is None, reason="未安装 hugo")
+@pytest.mark.parametrize(
+    ("lang", "html_lang", "categories", "mode_hint"),
+    [
+        ("zh-TW", "zh-tw", "分類", "切換配色"),
+        ("ja", "ja-jp", "カテゴリー", "配色を切り替える"),
+        ("en", "en", "Categories", "Appearance:"),
+    ],
+)
+def test_taxonomy_title_and_mode_label_use_configured_language(
+    admin_client, lang, html_lang, categories, mode_hint
+):
+    response = admin_client.put("/api/admin/settings", json={"values": {"lang": lang}})
+    assert response.status_code == 200
+    result = hugo.build("locale-test", wait=True)
+    assert result["ok"], result.get("output")
+    page = (hugo.SITE_DIR / "public/categories/index.html").read_text(encoding="utf-8")
+    assert f"<html lang={html_lang}>" in page
+    assert f"<h1 class=dynamic-title>{categories}</h1>" in page
+    assert mode_hint in page

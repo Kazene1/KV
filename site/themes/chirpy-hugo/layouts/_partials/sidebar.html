@@ -2,7 +2,7 @@
 {{- $params := .Site.Params -}}
 {{- $tabKeys := slice "home" "about" "archives" "categories" "tags" -}}
 {{- $current := .RelPermalink -}}
-<aside aria-label="Sidebar" id="sidebar" class="d-flex flex-column align-items-end">
+<aside aria-label="{{ T "navigation.sidebar" }}" id="sidebar" class="d-flex flex-column align-items-end">
   <header class="profile-wrapper">
     {{- /* Without an avatar the link would have no content and no accessible
            name; upstream renders it anyway, which is an empty link. */ -}}
@@ -44,7 +44,9 @@
       <button
         type="button"
         class="btn btn-link nav-link"
-        aria-label="Switch Mode"
+        aria-label="{{ T "theme.switch_mode" }}"
+        title="{{ T "theme.switch_mode" }}"
+        aria-expanded="false"
         id="mode-toggle"
         data-bs-toggle="dropdown"
       >

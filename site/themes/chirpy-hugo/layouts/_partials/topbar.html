@@ -3,9 +3,9 @@
 {{- $tabKeys := slice "home" "about" "archives" "categories" "tags" -}}
 {{- $home := T "tabs.home" | default "Home" -}}
 {{- $segments := split (strings.TrimSuffix "/" (partial "content-path.html" .)) "/" -}}
-<header id="topbar-wrapper" class="flex-shrink-0" aria-label="Top Bar">
+<header id="topbar-wrapper" class="flex-shrink-0" aria-label="{{ T "navigation.topbar" }}">
   <div id="topbar" class="d-flex align-items-center justify-content-between px-lg-3 h-100">
-    <nav id="breadcrumb" aria-label="Breadcrumb">
+    <nav id="breadcrumb" aria-label="{{ T "navigation.breadcrumb" }}">
       {{- if or (eq (len $segments) 0) (eq $kind "home") }}
         <!-- index page -->
         <span>{{ strings.FirstUpper $home }}</span>
@@ -28,14 +28,14 @@
       {{- end }}
     </nav>
 
-    <button type="button" id="sidebar-trigger" class="btn btn-link" aria-label="Sidebar">
+    <button type="button" id="sidebar-trigger" class="btn btn-link" aria-label="{{ T "navigation.sidebar" }}">
       <i class="fas fa-bars fa-fw"></i>
     </button>
 
     <div id="topbar-title">
       {{- if eq $kind "home" }}
         {{- T "title" | default .Site.Title -}}
-      {{- else if in (slice "page" "search") $kind }}
+      {{- else if in (slice "page" "search" "categories" "tags" "archives") $kind }}
         {{- /* "search": the remote search page (B32) is a page too. */ -}}
         {{- partial "display-title.html" . -}}
       {{- else }}
@@ -43,7 +43,7 @@
       {{- end }}
     </div>
 
-    <button type="button" id="search-trigger" class="btn btn-link" aria-label="Search">
+    <button type="button" id="search-trigger" class="btn btn-link" aria-label="{{ T "search.hint" }}">
       <i class="fas fa-search fa-fw"></i>
     </button>
 
@@ -53,7 +53,7 @@
         class="form-control"
         id="search-input"
         type="search"
-        aria-label="search"
+        aria-label="{{ T "search.hint" }}"
         autocomplete="off"
         placeholder="{{ strings.FirstUpper (T "search.hint") }}..."
       >

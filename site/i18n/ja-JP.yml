@@ -1,0 +1,8 @@
+theme:
+  switch_mode: "配色を切り替える：ライト、ダーク、またはシステム"
+not_found:
+  title: "ページが見つかりません"
+navigation:
+  sidebar: "サイドバー"
+  topbar: "トップバー"
+  breadcrumb: "パンくずリスト"
