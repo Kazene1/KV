@@ -11,7 +11,10 @@ blog.example.com {
 		reverse_proxy 127.0.0.1:8080
 	}
 	handle {
-		try_files {path} {path}/ /404.html
+		file_server
+	}
+	handle_errors 404 {
+		rewrite * /404.html
 		file_server
 	}
 	header {
@@ -23,7 +26,7 @@ blog.example.com {
 	header /assets/* Cache-Control "public, max-age=604800"
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	log {
-		output file /var/log/caddy/kv-blog.log
+		output stderr
 		format console
 	}
 }

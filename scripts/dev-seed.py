@@ -12,8 +12,8 @@
 
     .venv/bin/python scripts/dev-seed.py --home /tmp/kv-demo --build
     # 然后
-    cd backend && KV_HOME=/tmp/kv-demo ../.venv/bin/uvicorn app.main:app --port 8080
-    KV_SITE_DIR=/tmp/kv-demo/site .venv/bin/python scripts/dev-preview.py --port 3000
+    cd backend && KV_HOME=/tmp/kv-demo KV_SITE_DIR=../site ../.venv/bin/uvicorn app.main:app --port 8080
+    KV_SITE_DIR=./site .venv/bin/python scripts/dev-preview.py --port 3000
 """
 
 from __future__ import annotations

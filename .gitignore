@@ -6,7 +6,7 @@ __pycache__/
 .ruff_cache/
 
 # 运行期状态（绝不入库）
-data/
+/data/
 config.json
 *.db
 *.db-wal

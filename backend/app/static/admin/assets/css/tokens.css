@@ -9,7 +9,7 @@
 
 :root {
   /* ---------------------------------------------------------------- 字体 */
-  --kv-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+  --kv-font-sans: 'Inter', 'Noto Sans SC Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
     'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
   --kv-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas,
     'Liberation Mono', monospace;
@@ -38,7 +38,7 @@
   /* ---------------------------------------------------------------- 圆角 */
   --kv-radius-sm: 6px;
   --kv-radius-md: 9px;
-  --kv-radius-lg: 14px;
+  --kv-radius-lg: 10px;
   --kv-radius-pill: 999px;
 
   /* ------------------------------------------------------------ 层级/动效 */
@@ -49,6 +49,7 @@
   --kv-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --kv-duration-fast: 120ms;
   --kv-duration: 180ms;
+  --kv-motion-distance: 6px;
 
   /* ------------------------------------------------------------ 布局尺寸 */
   --kv-sidebar-width: 232px;
@@ -61,21 +62,23 @@
 [data-theme='light'] {
   color-scheme: light;
 
-  --kv-color-canvas: #f6f5f2; /* 页面底色：暖白纸 */
+  --kv-color-canvas: #e2e8f0; /* 参考图的蓝灰画布 */
   --kv-color-surface: #ffffff;
-  --kv-color-surface-sunken: #f1f0ec;
-  --kv-color-surface-hover: #f6f5f2;
-  --kv-color-border: #e4e1da;
-  --kv-color-border-strong: #d3cfc6;
+  --kv-color-surface-sunken: #f1f5f9;
+  --kv-color-surface-hover: #f6f8fc;
+  --kv-color-border: #dce3ed;
+  --kv-color-border-strong: #bac6d6;
 
-  --kv-color-ink: #1b1f24; /* 主要文字 */
-  --kv-color-ink-soft: #454b52;
-  --kv-color-ink-muted: #6c727a;
-  --kv-color-ink-faint: #9096a0;
+  --kv-color-ink: #141c2e; /* 主要文字 */
+  --kv-color-ink-soft: #37445b;
+  --kv-color-ink-muted: #526077;
+  --kv-color-ink-faint: #65748a;
 
-  --kv-color-accent: #2f5ed0; /* 墨蓝：链接、主按钮、选中态 */
-  --kv-color-accent-hover: #24499f;
-  --kv-color-accent-soft: #eaf0fd;
+  --kv-color-accent: #5a4de1; /* 参考图的靛紫主操作色 */
+  --kv-color-accent-hover: #493bc5;
+  --kv-color-on-accent: #fff;
+  --kv-shadow-button: 0 2px 4px rgba(53, 43, 137, 0.23);
+  --kv-color-accent-soft: #eeecff;
 
   --kv-color-success: #1d7a4d;
   --kv-color-success-soft: #e7f5ee;
@@ -84,13 +87,13 @@
   --kv-color-danger: #b3362a;
   --kv-color-danger-soft: #fbe9e6;
 
-  --kv-color-focus: rgba(47, 94, 208, 0.32);
+  --kv-color-focus: rgba(90, 77, 225, 0.34);
 
-  --kv-shadow-sm: 0 1px 2px rgba(22, 26, 33, 0.05);
+  --kv-shadow-sm: 0 2px 4px rgba(24, 39, 64, 0.09);
   --kv-shadow-md: 0 1px 2px rgba(22, 26, 33, 0.05), 0 10px 24px -16px rgba(22, 26, 33, 0.35);
   --kv-shadow-lg: 0 24px 60px -24px rgba(22, 26, 33, 0.45);
 
-  --kv-color-code-bg: #f4f3ef;
+  --kv-color-code-bg: #eff3f8;
 }
 
 /* ------------------------------------------------------------------ 深色 */
@@ -109,9 +112,11 @@
   --kv-color-ink-muted: #9aa1ab;
   --kv-color-ink-faint: #767d87;
 
-  --kv-color-accent: #8ab0ff;
-  --kv-color-accent-hover: #a9c6ff;
-  --kv-color-accent-soft: #1e2b45;
+  --kv-color-accent: #b4a9ff;
+  --kv-color-accent-hover: #c8bfff;
+  --kv-color-on-accent: #17112c;
+  --kv-shadow-button: 0 2px 4px rgba(0, 0, 0, 0.4);
+  --kv-color-accent-soft: #30264f;
 
   --kv-color-success: #6fce9b;
   --kv-color-success-soft: #163026;
@@ -120,7 +125,7 @@
   --kv-color-danger: #f08c80;
   --kv-color-danger-soft: #3a1d1a;
 
-  --kv-color-focus: rgba(138, 176, 255, 0.35);
+  --kv-color-focus: rgba(180, 169, 255, 0.35);
 
   --kv-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --kv-shadow-md: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 28px -18px rgba(0, 0, 0, 0.8);

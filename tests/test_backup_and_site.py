@@ -133,6 +133,7 @@ def test_generate_writes_expected_files(admin_client):
     assert 'baseURL: "https://blog.example.com/"' in config
     assert 'provider: "kv"' in config
     assert 'pageRef: "/about/"' in config
+    assert 'icon: "fas fa-info-circle"' in config
     assert "noClasses: false" in config
 
 
@@ -142,18 +143,28 @@ def test_full_build_renders_post(admin_client):
         "/api/admin/posts",
         json={"title": "Build Me", "content": "# Hello\n\n**world**", "status": "published"},
     )
+    public = Path(hugo.SITE_DIR) / "public"
+    public.chmod(0o750)  # simulate an older build under kv.service's restrictive umask
     result = hugo.build("test", wait=True)
     assert result["ok"] is True, result.get("output")
 
-    public = Path(hugo.SITE_DIR) / "public"
+    assert public.stat().st_mode & 0o777 == 0o755
     index = (public / "index.html").read_text(encoding="utf-8")
     assert "Build Me" in index
+    assert "id=avatar" in index or 'id="avatar"' in index
+    assert "fontawesome-free/css/all.min.css" in index
+    assert "web-app-manifest-192x192.png" in index
+    assert "404</h1>" in (public / "404.html").read_text(encoding="utf-8")
+    icon = public / "assets/lib/fontawesome-free/webfonts/fa-solid-900.woff2"
+    assert icon.stat().st_mode & 0o777 == 0o644
+    assert icon.parent.stat().st_mode & 0o777 == 0o755
     post_page = (public / "posts" / "build-me" / "index.html").read_text(encoding="utf-8")
     assert "Hello" in post_page
     assert "kv-comments" in post_page
-    assert "beacon.js" in post_page
+    assert "beacon.js" not in post_page
     assert (public / "assets" / "kv" / "comments.js").exists()
-    assert (public / "assets" / "js" / "data" / "search.json").exists()
+    assert (public / "assets/js/data/search.json").exists()
+    assert (public / "assets/js/data/mathjax.js").exists()
 
 
 def test_build_without_hugo_reports_error(admin_client, monkeypatch):

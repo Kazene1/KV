@@ -122,6 +122,10 @@ def test_broken_config_rolls_back_with_journal(caddyfile, fake_system):
     assert "回滚" in result["message"]
     assert "address already in use" in result["message"]  # journal 里的真实原因要能看见
     assert fake.count("systemctl restart") >= 2  # 应用失败一次 + 回滚后再拉一次
+    verbs = fake.verbs()
+    first_restart = verbs.index("systemctl restart")
+    rollback_restart = verbs.index("systemctl restart", first_restart + 1)
+    assert first_restart < verbs.index("journalctl -u") < rollback_restart
 
 
 def test_validation_failure_touches_nothing(caddyfile, monkeypatch, fake_system):
@@ -157,3 +161,10 @@ def test_status_reports_running_service(monkeypatch, fake_system):
     monkeypatch.setattr(caddy.shutil, "which", lambda name: "/usr/bin/caddy")
     fake_system(active=True)
     assert caddy.status() == {"ok": True, "message": "Caddy：运行中"}
+
+
+def test_static_routes_defer_index_and_not_found_to_file_server():
+    rendered = caddy.render()
+    assert "try_files" not in rendered
+    assert "handle {\n\t\tfile_server\n\t}" in rendered
+    assert "handle_errors 404 {\n\t\trewrite * /404.html\n\t\tfile_server" in rendered

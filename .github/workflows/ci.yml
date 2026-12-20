@@ -58,7 +58,7 @@ jobs:
       - name: 启动后端
         run: |
           cd backend
-          KV_HOME=../.devhome nohup python -m uvicorn app.main:app --port 8080 --log-level warning > /tmp/kv.log 2>&1 &
+          KV_HOME=../.devhome KV_SITE_DIR=../site nohup python -m uvicorn app.main:app --port 8080 --log-level warning > /tmp/kv.log 2>&1 &
           for _ in $(seq 1 40); do
             if curl -fsS http://127.0.0.1:8080/api/health > /dev/null; then
               echo "后端已就绪"

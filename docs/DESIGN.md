@@ -9,18 +9,18 @@
 | --- | --- | --- | --- |
 | 博客全文（正文、标题、导航、按钮） | **霞鹜文楷**（LXGW WenKai 400 + 700，每个字重 97 个 unicode-range 分片） | `site/static/assets/fonts/wenkai/` | SIL OFL 1.1 |
 | 代码、日期、统计数字 | **JetBrains Mono**（400/700，latin） | `site/static/assets/fonts/mono/` | SIL OFL 1.1 |
-| 后台界面 | **Inter**（可变字重 100–900，latin + latin-ext） | `backend/.../admin/assets/fonts/inter/` | SIL OFL 1.1 |
+| 后台界面 | **Inter + Noto Sans SC**（变量字重，中文分片按需加载） | `backend/.../admin/assets/fonts/` | SIL OFL 1.1 |
 
 为什么是这个组合：
 
 - 博客**全站**只用文楷：中文比黑体更耐读，英文也不会和中文「两张皮」，整站像一个字体家族
 - 文楷有真实的 400/700，标题用真粗体而不是浏览器合成的「糊粗体」
-- 后台是高频操作的工具界面，用 Inter 更清晰；想统一成文楷只改 `tokens.css` 的一个变量
+- 后台是高频操作的工具界面，用 Inter 搭配自托管 Noto Sans SC，避免无中文系统字体时出现方块；想统一成文楷只改 `tokens.css` 的一个变量
 - 代码与数字用 JetBrains Mono：`0/O`、`1/l/I` 区分明显，等宽数字让列表不跳动
 
 落地方式：
 
-- 后台：`index.html` 里 `preload` Inter 拉丁子集 + 引入 `fonts/inter.css`、`fonts/mono.css`
+- 后台：`index.html` 里 `preload` Inter 拉丁子集 + 引入 `fonts/inter.css`、`fonts/noto-sans-sc.css`、`fonts/mono.css`
 - 博客：`site/layouts/_partials/metadata-hook.html` 引入 `fonts/wenkai.css`、`fonts/mono.css`
   与 `assets/kv/typography.css`
 - 中日韩字体是**按页取片**的：文楷两个字重各 97 个子集带 `unicode-range`，浏览器只下载当前页面
@@ -161,3 +161,10 @@ export async function render(container, ctx) {
 - 代码：`code/pre/kbd` 用 JetBrains Mono，关闭连字
 - 元信息（时间、归档计数、分页）：JetBrains Mono + `tabular-nums`，数字不跳动
 - 想加深色模式排版差异：写到 `typography.css` 末尾的 `[data-bs-theme='dark']` 块里
+
+### 后台 Flat Design 2.0
+
+蓝灰画布、实色顶栏、白色圆角卡片和靛紫主按钮由 `tokens.css` 统一维护。
+页面进入时只做一次淡入与轻移；按钮、导航图标有短反馈；减少动态效果设置下不播放这些微动效。
+仪表盘优先展示写作入口、内容状态和待审评论，手动重建集中到「站点设置 → 站点构建」。
+访客统计和封禁不再占用后台入口；已有 API、封禁规则和数据不随这次 UI 精简删除。
