@@ -76,7 +76,7 @@ def _blog_block(cfg: settings.InstallConfig, public_dir: Path, separate_admin: b
     lines.append('\theader /assets/* Cache-Control "public, max-age=604800"')
     if cfg.https and cfg.tls_mode != "off":
         lines.append('\theader Strict-Transport-Security "max-age=31536000; includeSubDomains"')
-    lines.append("\tlog {\n\t\toutput file /var/log/caddy/kv-blog.log\n\t\tformat console\n\t}")
+    lines.append("\tlog {\n\t\toutput stderr\n\t\tformat console\n\t}")
     lines.append("}")
     return "\n".join(lines)
 
@@ -149,7 +149,7 @@ def _active() -> bool:
 
 
 def _journal_tail(lines: int = 20) -> str:
-    """取 caddy 最近日志，用于把失败原因直接摆到安装/后台界面上。"""
+    """取 caddy 回滚前日志，用于把失败原因直接摆到安装/后台界面上。"""
     code, output = _run(
         ["journalctl", "-u", SERVICE, "-n", str(lines), "--no-pager", "-o", "cat"],
         timeout=20,
@@ -213,6 +213,7 @@ def apply(text: str | None = None) -> dict:
 
     # 走到这里说明新配置真的起不来：回滚，并尽量让服务回到旧配置继续服务。
     reason = _first_line(output) or "未知错误"
+    tail = _journal_tail(lines=60)
     if previous is not None:
         CADDYFILE.write_bytes(previous)
     else:
@@ -220,12 +221,11 @@ def apply(text: str | None = None) -> dict:
     if not _active():
         _run(["systemctl", "restart", SERVICE])
 
-    tail = _journal_tail()
     message = f"Caddy 配置未能生效，已回滚到上一份配置：{reason}"
     if notes:
         message += f"（{'；'.join(notes)}）"
     if tail:
-        message += f"\n\ncaddy 最近日志：\n{tail}"
+        message += f"\n\ncaddy 回滚前日志：\n{tail}"
     return {"ok": False, "message": message}
 
 

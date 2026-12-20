@@ -122,6 +122,10 @@ def test_broken_config_rolls_back_with_journal(caddyfile, fake_system):
     assert "回滚" in result["message"]
     assert "address already in use" in result["message"]  # journal 里的真实原因要能看见
     assert fake.count("systemctl restart") >= 2  # 应用失败一次 + 回滚后再拉一次
+    verbs = fake.verbs()
+    first_restart = verbs.index("systemctl restart")
+    rollback_restart = verbs.index("systemctl restart", first_restart + 1)
+    assert first_restart < verbs.index("journalctl -u") < rollback_restart
 
 
 def test_validation_failure_touches_nothing(caddyfile, monkeypatch, fake_system):

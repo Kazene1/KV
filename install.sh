@@ -190,8 +190,6 @@ install_caddy() {
     fi
     ok "Caddy 安装完成"
   fi
-  mkdir -p /var/log/caddy
-  chown caddy:caddy /var/log/caddy 2>/dev/null || true
   if ! systemctl enable --now caddy >/dev/null 2>&1; then
     warn "Caddy 启动/自启失败，最近日志："
     journalctl -u caddy -n 30 --no-pager 2>/dev/null || true
@@ -234,6 +232,12 @@ sync_files() {
     --exclude 'node_modules' --exclude '.devhome' --exclude '.github' \
     "${SRC_DIR}/" "${KV_HOME}/"
   chown -R "$KV_USER:$KV_GROUP" "$KV_HOME"
+  # Caddy 需要穿过安装目录，但不能读取配置或私有数据。
+  chmod 0751 "$KV_HOME"
+  # 在 root 的 Caddy 助手导入 settings 之前准备 KV 可写目录。
+  install -d -o "$KV_USER" -g "$KV_GROUP" -m 0750 \
+    "${KV_HOME}/data" "${KV_HOME}/data/media" "${KV_HOME}/data/thumbs"
+  install -d -o "$KV_USER" -g "$KV_GROUP" -m 0755 "${KV_HOME}/site/public"
   ok "文件已就位"
 }
 
@@ -324,16 +328,12 @@ apply_caddy() {
     return
   fi
   log "生成 Caddy 配置"
-  install -d -o "$KV_USER" -g "$KV_GROUP" -m 0755 "${KV_HOME}/site/public"
   if KV_HOME="$KV_HOME" /usr/local/bin/kv-site-apply; then
     ok "Caddy 已加载新配置"
     return
   fi
   CADDY_OK=0
-  warn "Caddy 配置没有生效，下面是现场信息（安装会继续，最后再提醒你处理）："
-  systemctl status caddy --no-pager -l 2>/dev/null | head -20 || true
-  journalctl -u caddy -n 40 --no-pager 2>/dev/null || true
-  warn "常见原因：80/443 被占用、/etc/caddy/Caddyfile 里写了本机不存在的域名、或 /var/log/caddy 不可写"
+  warn "Caddy 配置没有生效；请查看上方应用失败日志（安装会继续）"
   warn "修好之后执行：sudo kv-site-apply（不用重跑整个安装脚本）"
 }
 
