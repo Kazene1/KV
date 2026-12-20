@@ -1,5 +1,9 @@
 """Exercise the installer's logging without touching packages or systemd."""
 
+import os
+import re
+import shlex
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -52,3 +56,57 @@ def test_summary_neither_claims_success_nor_logs_setup_code(tmp_path):
     assert "安装完成" not in result.stdout
     assert "12345678" in result.stdout
     assert "12345678" not in log_path.read_text()
+
+
+def test_progress_without_tty_keeps_single_plain_stage_line(tmp_path):
+    result = _run(tmp_path / "install.log", 'KV_VERBOSE=0; stage_begin 2 "构建站点"; stage_end')
+    assert result.returncode == 0
+    assert "[2/5] 构建站点" in result.stdout
+    assert len(result.stdout.splitlines()) == 1
+    assert "\r" not in result.stdout + result.stderr
+
+
+def _run_in_pty(commands):
+    script = shutil.which("script")
+    if not script:
+        pytest.skip("缺少 util-linux script，无法启动测试终端")
+    command = shlex.join(["bash", "-c", "source ./install.sh; " + commands])
+    return subprocess.run(
+        [script, "-qec", command, "/dev/null"],
+        cwd=ROOT,
+        env={**os.environ, "TERM": "xterm"},
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        timeout=10,
+        check=False,
+    )
+
+
+def test_terminal_progress_updates_elapsed_and_finishes():
+    result = _run_in_pty('KV_VERBOSE=0; stage_begin 5 "配置 Caddy"; sleep 2; stage_end')
+    assert result.returncode == 0
+    elapsed = re.findall(r"已用 (\d+):(\d+)", result.stdout.decode())
+    assert len(elapsed) >= 2
+    assert any(int(minutes) * 60 + int(seconds) > 0 for minutes, seconds in elapsed)
+    assert b"\r\x1b[2K" in result.stdout
+    assert b"[###############] [5/5]" in result.stdout
+    assert "完成".encode() in result.stdout
+
+
+def test_terminal_progress_stops_on_error(tmp_path):
+    log_path = shlex.quote(str(tmp_path / "install.log"))
+    result = _run_in_pty(
+        f'KV_VERBOSE=0; INSTALL_LOG={log_path}; stage_begin 3 "准备 Hugo"; run_logged false; stage_end'
+    )
+    assert result.returncode == 1
+    assert "安装中断".encode() in result.stdout
+    assert "更多日志".encode() in result.stdout
+    assert "完成".encode() not in result.stdout
+    assert b"[3/5]" not in result.stdout.split("安装中断".encode(), 1)[1]
+
+
+def test_verbose_mode_does_not_redraw_terminal():
+    result = _run_in_pty('KV_VERBOSE=1; stage_begin 4 "生成站点"; stage_end')
+    assert result.returncode == 0
+    assert "[4/5] 生成站点".encode() in result.stdout
+    assert b"\x1b[2K" not in result.stdout
