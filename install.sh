@@ -40,6 +40,7 @@ KV_SRC="${KV_SRC:-$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || pw
 KV_REPO_BRANCH="${KV_REPO_BRANCH:-main}"
 KV_REPO_TARBALL="${KV_REPO_TARBALL:-https://codeload.github.com/Kazene1/KV/tar.gz/refs/heads/${KV_REPO_BRANCH}}"
 SOURCE_TMP=""
+CADDY_OK=1
 
 C_RESET=$'\033[0m'; C_BOLD=$'\033[1m'; C_GREEN=$'\033[32m'; C_YELLOW=$'\033[33m'; C_RED=$'\033[31m'
 log()  { printf '%s==>%s %s\n' "$C_BOLD" "$C_RESET" "$*"; }
@@ -76,6 +77,9 @@ if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
 fi
 
 [ "$(id -u)" -eq 0 ] || die "请用 root 运行：sudo bash install.sh"
+if [ ! -d /run/systemd/system ]; then
+  die "这台机器没有在运行 systemd（多半是容器）；KV 依赖 systemd 管理服务。请在普通 VPS/云主机上安装，或用 KV_SKIP_CADDY=1 自行管理进程"
+fi
 
 # ---------------------------------------------------------------- 系统检测
 detect_os() {
@@ -188,7 +192,17 @@ install_caddy() {
   fi
   mkdir -p /var/log/caddy
   chown caddy:caddy /var/log/caddy 2>/dev/null || true
-  systemctl enable --now caddy
+  if ! systemctl enable --now caddy >/dev/null 2>&1; then
+    warn "Caddy 启动/自启失败，最近日志："
+    journalctl -u caddy -n 30 --no-pager 2>/dev/null || true
+    die "Caddy 没能启动（常见原因：80/443 已被其他程序占用）。修好后重跑本脚本，或用 KV_SKIP_CADDY=1 自己反代"
+  fi
+  if ! systemctl is-active --quiet caddy; then
+    warn "Caddy 没有保持运行，最近日志："
+    journalctl -u caddy -n 30 --no-pager 2>/dev/null || true
+    die "Caddy 启动后又退出（看上面的日志）；修好后重跑本脚本，或用 KV_SKIP_CADDY=1 自己反代"
+  fi
+  ok "Caddy 已运行"
 }
 
 # ---------------------------------------------------------------- 应用文件
@@ -310,8 +324,17 @@ apply_caddy() {
     return
   fi
   log "生成 Caddy 配置"
-  KV_HOME="$KV_HOME" /usr/local/bin/kv-site-apply || die "Caddy 配置应用失败"
-  ok "Caddy 已加载新配置"
+  install -d -o "$KV_USER" -g "$KV_GROUP" -m 0755 "${KV_HOME}/site/public"
+  if KV_HOME="$KV_HOME" /usr/local/bin/kv-site-apply; then
+    ok "Caddy 已加载新配置"
+    return
+  fi
+  CADDY_OK=0
+  warn "Caddy 配置没有生效，下面是现场信息（安装会继续，最后再提醒你处理）："
+  systemctl status caddy --no-pager -l 2>/dev/null | head -20 || true
+  journalctl -u caddy -n 40 --no-pager 2>/dev/null || true
+  warn "常见原因：80/443 被占用、/etc/caddy/Caddyfile 里写了本机不存在的域名、或 /var/log/caddy 不可写"
+  warn "修好之后执行：sudo kv-site-apply（不用重跑整个安装脚本）"
 }
 
 start_service() {
@@ -358,6 +381,23 @@ ${C_BOLD}安装完成${C_RESET}
 
   请立刻创建管理员账号，并把这个授权码保存到密码管理器；它只在这里显示一次，
   也可在服务器的 ${KV_HOME}/config.json 里查看。
+EOF
+  if [ "$CADDY_OK" != "1" ]; then
+    cat <<EOF
+
+${C_RED}${C_BOLD}需要处理：Caddy 配置没有生效，域名目前打不开。${C_RESET}
+
+  后台服务已经装好并在运行（127.0.0.1:${KV_PORT}），可以先用 SSH 隧道进后台确认：
+      ssh -L 8080:127.0.0.1:${KV_PORT} root@<本机>
+      浏览器打开 http://127.0.0.1:8080/admin/
+
+  定位与修复：
+      systemctl status caddy --no-pager
+      journalctl -u caddy -n 50 --no-pager
+      sudo kv-site-apply        # 改好原因后重试，无需重跑安装脚本
+EOF
+  fi
+  cat <<EOF
 
 源码位置：${KV_HOME}（从 ${KV_REPO_BRANCH} 分支的最新代码安装；升级可重跑本脚本）
 

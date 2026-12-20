@@ -3,7 +3,8 @@
 分工：
 * 应用进程只写 ``config.json``（域名 / TLS 模式）；
 * root 助手 ``kv-site-apply`` 执行 ``python -m app.deploy.caddy``：读配置 →
-  渲染 Caddyfile → ``caddy validate`` → 备份旧文件 → 原子替换 → reload。
+  渲染 Caddyfile → ``caddy validate`` → 备份旧文件 → 原子替换 →
+  reload（失败自动改用 restart）→ 仍失败则回滚并带上 journal 原因。
 
 博客域名由 Caddy 直接托管 Hugo 产物（``site/public``），只有 ``/api/*``、
 ``/media/*``（以及未单独配置后台域名时的 ``/admin*``）会回源到 FastAPI。
@@ -132,13 +133,62 @@ def validate(text: str) -> tuple[bool, str]:
         temp_path.unlink(missing_ok=True)
 
 
+def _run(args: List[str], timeout: int = 60) -> tuple[int, str]:
+    """执行外部命令，永远不抛异常：返回 ``(退出码, 输出)``。"""
+    try:
+        proc = subprocess.run(args, capture_output=True, text=True, timeout=timeout, check=False)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return 1, str(exc)
+    return proc.returncode, (proc.stdout + proc.stderr).strip()
+
+
+def _active() -> bool:
+    """Caddy 服务是否在运行（reload 只能对运行中的实例生效）。"""
+    code, _ = _run(["systemctl", "is-active", "--quiet", SERVICE], timeout=15)
+    return code == 0
+
+
+def _journal_tail(lines: int = 20) -> str:
+    """取 caddy 最近日志，用于把失败原因直接摆到安装/后台界面上。"""
+    code, output = _run(
+        ["journalctl", "-u", SERVICE, "-n", str(lines), "--no-pager", "-o", "cat"],
+        timeout=20,
+    )
+    return output if code == 0 else ""
+
+
+def _first_line(text: str) -> str:
+    for line in text.splitlines():
+        if line.strip():
+            return line.strip()
+    return ""
+
+
+def status() -> dict:
+    """给 ``kv status`` 用的一句话状态。"""
+    if not shutil.which(CADDY_BIN):
+        return {"ok": False, "message": "Caddy 未安装"}
+    if _active():
+        return {"ok": True, "message": "Caddy：运行中"}
+    return {"ok": False, "message": "Caddy：未运行（journalctl -u caddy -n 50 看原因）"}
+
+
 def apply(text: str | None = None) -> dict:
-    """写入 Caddyfile 并 reload；任何一步失败都回滚到旧文件。"""
+    """写入 Caddyfile 并生效；失败回滚到旧文件，并把原因带回来。
+
+    生效策略（reload 只对运行中的实例有效，且 ``caddy validate`` 只能查语法，
+    查不出端口占用、日志目录权限这类运行期问题）：
+
+    1. 校验 → 备份 → 原子替换；
+    2. 服务在跑就 ``reload``，reload 失败再 ``restart``；服务没跑就直接 ``restart``；
+    3. 仍然失败 → 恢复旧文件、尽量把服务恢复到旧配置，并附上 journal 里真正的原因。
+    """
     text = text or render()
     ok, message = validate(text)
     if not ok:
         return {"ok": False, "message": f"Caddyfile 校验失败：{message}"}
 
+    CADDYFILE.parent.mkdir(parents=True, exist_ok=True)
     backup = CADDYFILE.with_suffix(".bak")
     previous = CADDYFILE.read_bytes() if CADDYFILE.exists() else None
     if previous is not None:
@@ -147,24 +197,36 @@ def apply(text: str | None = None) -> dict:
     temp_path.write_text(text, encoding="utf-8")
     os.replace(temp_path, CADDYFILE)
 
-    proc = subprocess.run(
-        ["systemctl", "reload", SERVICE],
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=False,
-    )
-    if proc.returncode != 0 and previous is not None:
+    notes: List[str] = []
+    if _active():
+        code, output = _run(["systemctl", "reload", SERVICE])
+        if code != 0:
+            notes.append(f"reload 失败（{_first_line(output) or '无输出'}），改用重启")
+            code, output = _run(["systemctl", "restart", SERVICE])
+    else:
+        notes.append("Caddy 未在运行，直接启动")
+        code, output = _run(["systemctl", "restart", SERVICE])
+
+    if code == 0 and _active():
+        suffix = f"（{'；'.join(notes)}）" if notes else ""
+        return {"ok": True, "message": f"Caddy 配置已应用{suffix}"}
+
+    # 走到这里说明新配置真的起不来：回滚，并尽量让服务回到旧配置继续服务。
+    reason = _first_line(output) or "未知错误"
+    if previous is not None:
         CADDYFILE.write_bytes(previous)
-        subprocess.run(
-            ["systemctl", "reload", SERVICE],
-            capture_output=True,
-            text=True,
-            timeout=60,
-            check=False,
-        )
-        return {"ok": False, "message": f"reload 失败，已回滚：{(proc.stderr or proc.stdout).strip()}"}
-    return {"ok": True, "message": "Caddy 配置已应用"}
+    else:
+        CADDYFILE.unlink(missing_ok=True)
+    if not _active():
+        _run(["systemctl", "restart", SERVICE])
+
+    tail = _journal_tail()
+    message = f"Caddy 配置未能生效，已回滚到上一份配置：{reason}"
+    if notes:
+        message += f"（{'；'.join(notes)}）"
+    if tail:
+        message += f"\n\ncaddy 最近日志：\n{tail}"
+    return {"ok": False, "message": message}
 
 
 def main() -> int:
