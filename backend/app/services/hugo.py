@@ -17,6 +17,7 @@ import subprocess
 import sys
 import threading
 import time
+from itertools import chain
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -132,7 +133,7 @@ def _base_url() -> str:
 
 def _avatar_url() -> str:
     media_id = int(site_settings.get("avatar_media_id") or 0)
-    return f"/media/{media_id}" if media_id else ""
+    return f"/media/{media_id}" if media_id else "/assets/img/favicons/web-app-manifest-192x192.png"
 
 
 def _menus(labels: Dict[str, str], pages: list[dict]) -> list[dict]:
@@ -256,8 +257,7 @@ def _render_config(settings_map: Dict[str, Any], pages: list[dict]) -> str:
         '  theme_mode: ""',
         "  toc: true",
     ]
-    if _avatar_url():
-        lines.append(f"  avatar: {_yaml_str(_avatar_url())}")
+    lines.append(f"  avatar: {_yaml_str(_avatar_url())}")
     lines.append("  footer:")
     lines.append(f"    copyright: {_yaml_str(copyright_line)}")
     lines.extend(
@@ -445,11 +445,20 @@ def build(trigger: str = "manual", wait: bool = False) -> Dict[str, Any]:
                 timeout=BUILD_TIMEOUT,
                 env=env,
                 check=False,
+                umask=0o022,
             )
             ok = proc.returncode == 0
             output = (proc.stdout or "") + (proc.stderr or "")
+            if ok:
+                # 修复旧构建遗留的 0750/0640；Caddy 不属于 kv 组。
+                public = SITE_DIR / "public"
+                for path in chain((public,), public.rglob("*")):
+                    if not path.is_symlink():
+                        path.chmod(0o755 if path.is_dir() else 0o644)
         except subprocess.TimeoutExpired:
             ok, output = False, f"构建超时（>{BUILD_TIMEOUT}s）"
+        except OSError as exc:
+            ok, output = False, str(exc)
         result = {
             "ok": ok,
             "message": "构建成功" if ok else "构建失败",

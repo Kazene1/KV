@@ -226,14 +226,14 @@ sync_files() {
   fi
   install -d -o "$KV_USER" -g "$KV_GROUP" -m 0750 "$KV_HOME"
   rsync -a --delete \
-    --exclude '.git' --exclude '.venv' --exclude 'data' --exclude 'config.json' \
+    --exclude '.git' --exclude '.venv' --exclude '/data/' --exclude 'config.json' \
     --exclude 'site/public' --exclude 'site/content' --exclude 'site/resources' \
     --exclude '__pycache__' --exclude '.pytest_cache' --exclude '.ruff_cache' \
     --exclude 'node_modules' --exclude '.devhome' --exclude '.github' \
     "${SRC_DIR}/" "${KV_HOME}/"
   chown -R "$KV_USER:$KV_GROUP" "$KV_HOME"
   # Caddy 需要穿过安装目录，但不能读取配置或私有数据。
-  chmod 0751 "$KV_HOME"
+  chmod 0751 "$KV_HOME" "${KV_HOME}/site"
   # 在 root 的 Caddy 助手导入 settings 之前准备 KV 可写目录。
   install -d -o "$KV_USER" -g "$KV_GROUP" -m 0750 \
     "${KV_HOME}/data" "${KV_HOME}/data/media" "${KV_HOME}/data/thumbs"
@@ -429,9 +429,9 @@ main() {
   install_service
   install_sudo_rule
   install_caddy
-  apply_caddy
   start_service
   initial_build
+  apply_caddy
   summary
 }
 

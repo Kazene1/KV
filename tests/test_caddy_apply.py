@@ -161,3 +161,10 @@ def test_status_reports_running_service(monkeypatch, fake_system):
     monkeypatch.setattr(caddy.shutil, "which", lambda name: "/usr/bin/caddy")
     fake_system(active=True)
     assert caddy.status() == {"ok": True, "message": "Caddy：运行中"}
+
+
+def test_static_routes_defer_index_and_not_found_to_file_server():
+    rendered = caddy.render()
+    assert "try_files" not in rendered
+    assert "handle {\n\t\tfile_server\n\t}" in rendered
+    assert "handle_errors 404 {\n\t\trewrite * /404.html\n\t\tfile_server" in rendered

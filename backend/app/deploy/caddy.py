@@ -71,7 +71,8 @@ def _blog_block(cfg: settings.InstallConfig, public_dir: Path, separate_admin: b
     else:
         lines.append("\t@admin path /admin /admin/* /api/* /media/*")
         lines.append(f"\thandle @admin {{\n\t\treverse_proxy {upstream}\n\t}}")
-    lines.append("\thandle {\n\t\ttry_files {path} {path}/ /404.html\n\t\tfile_server\n\t}")
+    lines.append("\thandle {\n\t\tfile_server\n\t}")
+    lines.append("\thandle_errors 404 {\n\t\trewrite * /404.html\n\t\tfile_server\n\t}")
     lines.append(SECURITY_HEADERS)
     lines.append('\theader /assets/* Cache-Control "public, max-age=604800"')
     if cfg.https and cfg.tls_mode != "off":
