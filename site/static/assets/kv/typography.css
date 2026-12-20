@@ -1,24 +1,21 @@
 /*
- * KV 排版层
+ * KV 排版层（博客前台）
  *
- * 放在 Chirpy 主题样式之后加载（metadata-hook），只做「字体 + 阅读排版」这一类
- * 覆盖，不改布局、颜色与组件，升级主题时冲突面最小。
+ * 放在 Chirpy 主题样式之后加载，只做「字体 + 阅读排版」这一类覆盖，
+ * 不改布局、颜色与组件，升级主题时冲突面最小。
  *
- * 三套字体各司其职：
- *   --kv-font-sans     界面、标题、导航、表格（Inter + 系统中文字体）
- *   --kv-font-reading  正文阅读（霞鹜文楷屏幕阅读版，中英文同一字形家族）
- *   --kv-font-mono     代码与行内代码（JetBrains Mono）
+ * 站点统一用霞鹜文楷（LXGW WenKai）：中英文同一字形家族，有真实的 400/700 两档，
+ * 所以标题不用合成粗体。只有代码用 JetBrains Mono。
  */
 
 :root {
-  --kv-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
-    'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', 'Source Han Sans SC', sans-serif;
-  --kv-font-reading: 'LXGW WenKai Screen', 'Songti SC', 'Noto Serif SC', 'Inter', serif;
+  --kv-font-reading: 'LXGW WenKai', 'Songti SC', 'Noto Serif SC', 'Source Han Serif SC', serif;
+  --kv-font-sans: var(--kv-font-reading); /* 站点不区分「界面字体」，避免回到普通的黑体 */
   --kv-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas,
     'Liberation Mono', monospace;
 
   /* Bootstrap 变量：主题的 code/kbd 用的是这一组 */
-  --bs-font-sans-serif: var(--kv-font-sans);
+  --bs-font-sans-serif: var(--kv-font-reading);
   --bs-font-monospace: var(--kv-font-mono);
 }
 
@@ -29,8 +26,10 @@ html {
 }
 
 body {
-  font-family: var(--kv-font-sans);
-  font-feature-settings: 'cv05' 1, 'cv08' 1;
+  font-family: var(--kv-font-reading);
+  /* 文楷的字面偏小，整体略放大一点，13–14px 的界面文字也更耐看 */
+  font-size: 1.02rem;
+  letter-spacing: 0.01em;
 }
 
 /* ------------------------------------------------------------------ 标题 */
@@ -46,27 +45,21 @@ h6,
 .h4,
 .h5,
 .h6 {
-  font-family: var(--kv-font-sans);
+  font-family: var(--kv-font-reading);
   font-weight: 700;
-  letter-spacing: -0.011em;
+  /* 中文字距不能拉太开，标题整体收紧一点更像印刷品 */
+  letter-spacing: 0;
 }
 
 h1,
 .h1 {
-  letter-spacing: -0.02em;
-}
-
-/* 中文标题不要被英文字距拉散 */
-:lang(zh) h1,
-:lang(zh) h2,
-:lang(zh) h3 {
-  letter-spacing: 0;
+  letter-spacing: 0.005em;
 }
 
 /* ------------------------------------------------------------- 正文阅读 */
 article .content {
   font-family: var(--kv-font-reading);
-  font-size: 1.02rem;
+  font-size: 1.06rem;
   line-height: 1.95;
   letter-spacing: 0.012em;
   text-align: justify;
@@ -79,53 +72,51 @@ article .content p {
 
 @media (max-width: 767.98px) {
   article .content {
-    font-size: 1rem;
-    line-height: 1.85;
+    font-size: 1.02rem;
+    line-height: 1.88;
     text-align: left;
   }
 }
 
-/* 正文里的标题仍用无衬线，和文楷正文形成层次 */
-article .content h2,
-article .content h3,
-article .content h4,
-article .content h5,
-article .content h6 {
-  font-family: var(--kv-font-sans);
-  font-weight: 700;
-  line-height: 1.4;
-  margin-top: 2em;
-  margin-bottom: 0.75em;
-}
-
+/* 正文里的标题用同一字体，只靠字号与粗细分层 */
 article .content h2 {
-  font-size: 1.4rem;
+  font-size: 1.42rem;
+  margin-top: 2em;
+  margin-bottom: 0.7em;
 }
 
 article .content h3 {
-  font-size: 1.2rem;
+  font-size: 1.22rem;
+  margin-top: 1.8em;
+  margin-bottom: 0.6em;
+}
+
+article .content h4,
+article .content h5,
+article .content h6 {
+  font-size: 1.06rem;
+  margin-top: 1.6em;
+  margin-bottom: 0.5em;
 }
 
 article .content h2::before {
-  /* Chirpy 的标题前缀按主题字体度量对齐，换成 Inter 后微调一点 */
   margin-right: 0.35em;
 }
 
-/* 引用块用文楷更耐读，弱化默认的斜体（中文合成斜体很难看） */
+/* 引用块：左边的竖线与字号变化就够了，中文不要合成斜体 */
 blockquote {
   font-family: var(--kv-font-reading);
   font-style: normal;
-  font-size: 1.05em;
+  font-size: 1.04em;
 }
 
 blockquote p:last-child {
   margin-bottom: 0;
 }
 
-/* 列表的悬挂缩进与中文标点 */
 article .content ul,
 article .content ol {
-  padding-left: 1.4em;
+  padding-left: 1.5em;
 }
 
 article .content li {
@@ -136,15 +127,19 @@ article .content li::marker {
   color: var(--text-muted-color, #6c757d);
 }
 
-/* 表格：数字等宽、表头无衬线 */
+/* 表格：数字用等宽字体对齐，表头加重 */
 article .content table {
-  font-size: 0.94em;
-  font-variant-numeric: tabular-nums;
+  font-size: 0.96em;
 }
 
 article .content table th {
-  font-family: var(--kv-font-sans);
-  font-weight: 600;
+  font-weight: 700;
+}
+
+article .content table td.numeric,
+article .content table th.numeric {
+  font-family: var(--kv-font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ------------------------------------------------------------------ 代码 */
@@ -159,50 +154,56 @@ tt {
 }
 
 code {
-  font-size: 0.86em;
+  font-size: 0.84em;
 }
 
 pre code {
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   line-height: 1.7;
   letter-spacing: 0;
 }
 
 /* ----------------------------------------------------- 元信息、侧栏、导航 */
 .post-meta,
+time,
+.archive-year,
+.pagination,
+.category-trigger,
+.tag {
+  font-family: var(--kv-font-mono);
+  font-size: 0.92em;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
 .post-tags,
 .post-tail-wrapper,
 .breadcrumb,
 #toc-popup,
-.toc,
-.pagination,
-.category-trigger,
-.tag,
-time {
-  font-family: var(--kv-font-sans);
+.toc {
+  font-family: var(--kv-font-reading);
 }
 
-.post-meta,
-time,
-.archive-year,
-.stats,
-.pagination {
-  font-variant-numeric: tabular-nums;
+#sidebar .site-title {
+  font-family: var(--kv-font-reading);
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
-#sidebar .site-title,
-#sidebar .nav-link,
-#topbar #breadcrumb {
-  font-family: var(--kv-font-sans);
-  letter-spacing: 0.01em;
-}
-
-/* 侧栏头像下方的签名用文楷，像书的扉页 */
 #sidebar .site-subtitle {
   font-family: var(--kv-font-reading);
 }
 
-/* 搜索框与按钮跟随界面字体 */
+#sidebar .nav-link {
+  font-family: var(--kv-font-reading);
+  letter-spacing: 0.02em;
+}
+
+#topbar #breadcrumb {
+  font-family: var(--kv-font-reading);
+}
+
+/* 搜索框与按钮跟随正文字体，避免站点里再出现一套黑体 */
 #search-input,
 #search-wrapper,
 .btn,
@@ -210,11 +211,12 @@ button,
 input,
 textarea,
 select {
-  font-family: var(--kv-font-sans);
+  font-family: var(--kv-font-reading);
 }
 
-/* 归档、标签云里的计数 */
+/* 归档、标签云、分页里的计数用等宽数字，列表不会跳动 */
 .archives .list-unstyled li a,
-.tag .text-muted {
+.tag .text-muted,
+.pagination {
   font-variant-numeric: tabular-nums;
 }

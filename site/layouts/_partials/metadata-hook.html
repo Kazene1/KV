@@ -2,15 +2,12 @@
   KV：每页 <head> 的自定义挂载点（主题官方扩展点，位于主题样式之后）。
 
   这里只做两件事：
-  1. 自托管字体：Inter（界面/标题）、霞鹜文楷 Screen（正文）、JetBrains Mono（代码）。
-     中日韩字体按 unicode-range 切片，浏览器只下载页面实际用到的字形；
-     Inter 的拉丁子集预加载，避免标题闪烁。
+  1. 自托管字体：霞鹜文楷（正文 + 标题，400/700 两个真实字重）+ JetBrains Mono（代码）。
+     中文按 unicode-range 切片，浏览器只下载页面实际用到的字形。
   2. 轻量浏览打点脚本（静态页里唯一的额外请求）。
 */ -}}
 
-<link rel="preload" href="{{ "assets/fonts/inter/inter-latin.woff2" | relURL }}" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{{ "assets/fonts/inter.css" | relURL }}">
-<link rel="stylesheet" href="{{ "assets/fonts/mono.css" | relURL }}">
 <link rel="stylesheet" href="{{ "assets/fonts/wenkai.css" | relURL }}">
+<link rel="stylesheet" href="{{ "assets/fonts/mono.css" | relURL }}">
 <link rel="stylesheet" href="{{ "assets/kv/typography.css" | relURL }}">
 <script src="{{ "assets/kv/beacon.js" | relURL }}" defer></script>

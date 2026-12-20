@@ -36,21 +36,9 @@
   {{- end -}}
   {{- partial "cover-preload.html" (dict "page" .page "src" .src "sizes" $sizes) }}
   {{- end }}
-  {{- if .Site.Params.assets.self_host.enabled }}
-  <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ "assets/lib/fonts/Lato/Lato-Regular.woff2" | relURL }}" fetchpriority="high">
-  <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ "assets/lib/fonts/Source_Sans_Pro/SourceSansPro-Regular.woff2" | relURL }}">
-  <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ "assets/lib/fonts/Source_Sans_Pro/SourceSansPro-SemiBold.woff2" | relURL }}">
-  {{- /* Beyond upstream (opt-in, `params.performance.title_font_preload =
-         "desktop"`): the Black weight is only used by the site title in the
-         sidebar, which is off-canvas below 850px. On phones its preload
-         competed with the LCP image for a font nobody sees on load; with
-         `media` it is preloaded only where the sidebar shows. */}}
-  {{- if eq site.Params.performance.title_font_preload "desktop" }}
-  <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ "assets/lib/fonts/Source_Sans_Pro/SourceSansPro-Black.woff2" | relURL }}" media="(min-width: 850px)">
-  {{- else }}
-  <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ "assets/lib/fonts/Source_Sans_Pro/SourceSansPro-Black.woff2" | relURL }}">
-  {{- end }}
-  {{- end }}
+  {{- /* KV 差异（见 VENDOR.md）：站点改用霞鹜文楷，主题自带的 Lato / Source Sans Pro
+         不会被任何页面用到，这里不再预加载，省掉每次首屏约 250 KB 的无用字体请求。
+         如果哪天换回主题字体，把这段恢复即可。 */}}
 
   {{- /* `.visually-hidden` (Bootstrap's rule) for the listing h1 that home.html
          adds (D-28). The purged Bootstrap shipped with the theme does not

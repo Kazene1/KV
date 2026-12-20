@@ -50,6 +50,7 @@ docs/                  ARCHITECTURE / OPERATIONS / MIGRATION / DESIGN / EXTENDIN
 | 后台路由必须挂 `require_admin`（`auth` 白名单除外） | 新的后台模块忘了鉴权会直接测试失败 |
 | 公开写接口必须挂 `require_same_origin` | CSRF 防线 |
 | 视图 JS 不写内联 `style="..."` | 深浅色/主题统一由 CSS 管理 |
+| 字体只改 `assets/fonts/` 与两个 CSS 变量 | 站点是文楷单一家族，别再引入第四种字体 |
 | 每个 `views/*.js` 必须在 `app.js` 的 ROUTES 注册 | 防止留下死视图 |
 
 ## 4. 常用命令

@@ -77,6 +77,13 @@ git clone https://github.com/Kazene1/KV.git && cd KV
 sudo bash install.sh
 ```
 
+服务器上没有 git 也可以（脚本会自己下载源码包）：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Kazene1/KV/main/install.sh -o kv-install.sh
+sudo bash kv-install.sh
+```
+
 安装脚本会：装依赖 → 建 `kv` 用户 → 建 venv → 装 Hugo → 写 `config.json` →
 注册 systemd → 配 sudo 规则 → 生成 Caddyfile → 启动服务 → 首次构建站点，最后打印
 **初始化授权码**（8 位数字，只显示一次）。
@@ -148,9 +155,9 @@ npm install && npm run ui:smoke           # 后台界面冒烟（jsdom，无浏�
 
 | 用途 | 字体 | 说明 |
 | --- | --- | --- |
-| 博客正文 | [霞鹜文楷 Screen](https://github.com/lxgw/LxgwWenKai-Screen) | 中英文同一字形家族，按 unicode-range 切 97 片，只下载用到的字 |
-| 界面与标题 | [Inter](https://rsms.me/inter/) | 可变字重，数字等宽特性好，13–14px 下清晰 |
+| 博客全文（正文 + 标题 + 导航） | [霞鹜文楷](https://github.com/lxgw/LxgwWenKai) | 中英文同一字形家族，带真实 400/700 两档字重（标题不是合成粗体）；按 unicode-range 切成 97×2 片，单页只下用到的字 |
 | 代码 | [JetBrains Mono](https://www.jetbrains.com/lp/mono/) | `0/O`、`1/l/I` 区分明显 |
+| 后台界面 | [Inter](https://rsms.me/inter/) | 后台是高频操作的工具栏，用清晰的无衬线更省眼；想换文楷改一个变量即可 |
 
 排版规则在 `site/static/assets/kv/typography.css`（博客）与后台 `assets/css/tokens.css`；
 字体文件与版权声明在 `assets/fonts/`。换字体只改 CSS 变量，不需要动模板。

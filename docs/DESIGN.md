@@ -7,22 +7,24 @@
 
 | 用途 | 字体 | 文件 | 许可 |
 | --- | --- | --- | --- |
-| 界面、标题、导航、表格 | **Inter**（可变字重 100–900，latin + latin-ext） | 各站 `assets/fonts/inter/` | SIL OFL 1.1 |
-| 正文阅读（博客文章） | **霞鹜文楷 Screen**（LXGW WenKai Screen，按 unicode-range 切 97 片） | `site/static/assets/fonts/wenkai/` | SIL OFL 1.1 |
-| 代码、slug、数字对齐 | **JetBrains Mono**（400/700，latin） | 各站 `assets/fonts/mono/` | SIL OFL 1.1 |
+| 博客全文（正文、标题、导航、按钮） | **霞鹜文楷**（LXGW WenKai 400 + 700，每个字重 97 个 unicode-range 分片） | `site/static/assets/fonts/wenkai/` | SIL OFL 1.1 |
+| 代码、日期、统计数字 | **JetBrains Mono**（400/700，latin） | `site/static/assets/fonts/mono/` | SIL OFL 1.1 |
+| 后台界面 | **Inter**（可变字重 100–900，latin + latin-ext） | `backend/.../admin/assets/fonts/inter/` | SIL OFL 1.1 |
 
 为什么是这个组合：
 
-- 文楷是**中英文同一字形家族**的书写体，中文正文比黑体更耐读，英文也不会和中文「两张皮」
-- Inter 的字腔小、数字等宽特性好，放在 13–14px 的界面里比主题自带的 Source Sans Pro 更清晰
-- 代码用 JetBrains Mono：`0/O`、`1/l/I` 区分明显，行高在 1.7 时最舒服
+- 博客**全站**只用文楷：中文比黑体更耐读，英文也不会和中文「两张皮」，整站像一个字体家族
+- 文楷有真实的 400/700，标题用真粗体而不是浏览器合成的「糊粗体」
+- 后台是高频操作的工具界面，用 Inter 更清晰；想统一成文楷只改 `tokens.css` 的一个变量
+- 代码与数字用 JetBrains Mono：`0/O`、`1/l/I` 区分明显，等宽数字让列表不跳动
 
 落地方式：
 
 - 后台：`index.html` 里 `preload` Inter 拉丁子集 + 引入 `fonts/inter.css`、`fonts/mono.css`
-- 博客：`site/layouts/_partials/metadata-hook.html` 引入三个字体 CSS + `assets/kv/typography.css`
-- 中日韩字体是**按页取片**的：文楷 97 个子集带 `unicode-range`，浏览器只下载当前页面用到的字形
-  （一篇文章通常 150–400 KB，而不是整包 5 MB）
+- 博客：`site/layouts/_partials/metadata-hook.html` 引入 `fonts/wenkai.css`、`fonts/mono.css`
+  与 `assets/kv/typography.css`
+- 中日韩字体是**按页取片**的：文楷两个字重各 97 个子集带 `unicode-range`，浏览器只下载当前页面
+  用到的字形（一篇文章通常 200–500 KB，而不是整包 9 MB）
 - 字体的版权声明在 `site/static/assets/fonts/LICENSE-*.txt` 与后台 `assets/fonts/LICENSE-*.txt`
 
 想换字体：改 `tokens.css` 的三个变量 + 换 `fonts/` 下的文件，**不要**在组件里写死 `font-family`。
@@ -154,8 +156,8 @@ export async function render(container, ctx) {
 ## 7. 博客排版（`site/static/assets/kv/typography.css`）
 
 - 只在主题样式**之后**加载，只覆盖字体与阅读排版，不改布局与颜色
-- 正文：文楷、行高 1.95、`text-align: justify`（移动端改回左对齐）、字号 1.02rem
-- 标题：Inter 700，中文标题把 `letter-spacing` 归零（西文字距会把中文拉开）
+- 全站 `body` 用文楷；正文 1.06rem、行高 1.95、`text-align: justify`（移动端改回左对齐）
+- 标题：文楷 700，`letter-spacing` 归零（西文字距会把中文拉开）
 - 代码：`code/pre/kbd` 用 JetBrains Mono，关闭连字
-- 元信息（时间、标签、归档计数）：Inter + `tabular-nums`，数字不跳动
+- 元信息（时间、归档计数、分页）：JetBrains Mono + `tabular-nums`，数字不跳动
 - 想加深色模式排版差异：写到 `typography.css` 末尾的 `[data-bs-theme='dark']` 块里
