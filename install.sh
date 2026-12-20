@@ -45,12 +45,60 @@ INSTALL_LOG=""
 KV_VERBOSE="${KV_VERBOSE:-0}"
 CADDY_OK=1
 BUILD_OK=1
+INSTALL_STAGES=5
+PROGRESS_PID=""
 
 C_RESET=$'\033[0m'; C_BOLD=$'\033[1m'; C_GREEN=$'\033[32m'; C_YELLOW=$'\033[33m'; C_RED=$'\033[31m'
 log()  { printf '%s==>%s %s\n' "$C_BOLD" "$C_RESET" "$*"; }
 ok()   { printf '%s  ✓%s %s\n' "$C_GREEN" "$C_RESET" "$*"; }
 warn() { printf '%s  !%s %s\n' "$C_YELLOW" "$C_RESET" "$*"; }
+# The bar tracks completed stages, not package download percentages.
+progress_draw() {
+  local completed="$1" state="$2" elapsed filled
+  local bar='###############' empty='---------------'
+  elapsed=$((SECONDS - STAGE_STARTED))
+  filled=$((completed * ${#bar} / INSTALL_STAGES))
+  printf '\r\033[2K[%s%s] [%d/%d] %s · %s %02d:%02d' \
+    "${bar:0:filled}" "${empty:filled}" "$STAGE_NUMBER" "$INSTALL_STAGES" \
+    "$STAGE_LABEL" "$state" "$((elapsed / 60))" "$((elapsed % 60))" >&2
+}
+
+progress_stop() {
+  if [ -n "$PROGRESS_PID" ]; then
+    kill "$PROGRESS_PID" 2>/dev/null || true
+    wait "$PROGRESS_PID" 2>/dev/null || true
+    PROGRESS_PID=""
+    printf '\r\033[2K' >&2
+  fi
+}
+
+stage_begin() {
+  STAGE_NUMBER="$1"
+  STAGE_LABEL="$2"
+  STAGE_STARTED=$SECONDS
+  if [[ -t 1 && -t 2 && "${TERM:-dumb}" != dumb && "$KV_VERBOSE" != 1 ]]; then
+    progress_draw "$((STAGE_NUMBER - 1))" "已用"
+    (
+      while sleep 1; do
+        progress_draw "$((STAGE_NUMBER - 1))" "已用"
+      done
+    ) &
+    PROGRESS_PID=$!
+  else
+    log "[${STAGE_NUMBER}/${INSTALL_STAGES}] ${STAGE_LABEL}"
+  fi
+}
+
+stage_end() {
+  if [ -n "$PROGRESS_PID" ]; then
+    progress_stop
+    progress_draw "$STAGE_NUMBER" "${1:-完成}"
+    printf '\n' >&2
+  fi
+}
+
 die() {
+  progress_stop
   printf '%s  ✗ %s%s\n' "$C_RED" "$*" "$C_RESET" >&2
   if [ -n "$INSTALL_LOG" ]; then
     if [ "$KV_VERBOSE" != "1" ]; then tail -n 16 "$INSTALL_LOG" >&2 || true; fi
@@ -375,29 +423,42 @@ main() {
   detect_os
   ask_domains
   INSTALL_LOG="$(mktemp /var/log/kv-install.XXXXXX.log)"
-  log "[1/5] 安装系统依赖"
+  stage_begin 1 "安装系统依赖"
   install_deps
+  stage_end
   resolve_domains
-  log "[2/5] 部署 KV 程序与 Python 环境"
+  stage_begin 2 "部署 KV 程序与 Python 环境"
   create_user
   fetch_source
   sync_files
   setup_python_env
-  log "[3/5] 准备 Hugo 与系统服务"
+  stage_end
+  stage_begin 3 "准备 Hugo 与系统服务"
   setup_hugo
   write_config
   install_service
   install_sudo_rule
-  log "[4/5] 启动后端并生成站点"
+  stage_end
+  stage_begin 4 "启动后端并生成站点"
   start_service
   initial_build
-  log "[5/5] 配置 Caddy"
+  if [ "$BUILD_OK" = 1 ]; then stage_end; else stage_end "需处理"; fi
+  stage_begin 5 "配置 Caddy"
   install_caddy
   apply_caddy
+  if [ "$KV_SKIP_CADDY" = 1 ]; then
+    stage_end "已跳过"
+  elif [ "$CADDY_OK" = 1 ]; then
+    stage_end
+  else
+    stage_end "需处理"
+  fi
   summary
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
-  trap 'if [ -n "$SOURCE_TMP" ]; then rm -rf -- "$SOURCE_TMP"; fi' EXIT
+  trap 'progress_stop; if [ -n "$SOURCE_TMP" ]; then rm -rf -- "$SOURCE_TMP"; fi' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
   main "$@"
 fi
