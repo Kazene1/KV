@@ -158,7 +158,7 @@ def _menus(labels: Dict[str, str], pages: list[dict]) -> list[dict]:
                 "name": page["title"],
                 "pageRef": f"/{page['slug']}/",
                 "weight": index,
-                "params": {"icon": "fas fa-file-lines"},
+                "params": {"icon": "fas fa-info-circle" if page["slug"] == "about" else "fas fa-file-lines"},
             }
         )
     return items

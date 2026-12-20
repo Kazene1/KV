@@ -133,6 +133,7 @@ def test_generate_writes_expected_files(admin_client):
     assert 'baseURL: "https://blog.example.com/"' in config
     assert 'provider: "kv"' in config
     assert 'pageRef: "/about/"' in config
+    assert 'icon: "fas fa-info-circle"' in config
     assert "noClasses: false" in config
 
 
@@ -162,7 +163,8 @@ def test_full_build_renders_post(admin_client):
     assert "kv-comments" in post_page
     assert "beacon.js" not in post_page
     assert (public / "assets" / "kv" / "comments.js").exists()
-    assert (public / "assets" / "js" / "data" / "search.json").exists()
+    assert (public / "assets/js/data/search.json").exists()
+    assert (public / "assets/js/data/mathjax.js").exists()
 
 
 def test_build_without_hugo_reports_error(admin_client, monkeypatch):

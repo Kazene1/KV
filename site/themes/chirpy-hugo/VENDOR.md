@@ -2,8 +2,7 @@ Vendored copy of https://github.com/cpalau/chirpy-hugo (commit 18262c6afd67f55c8
 Do not edit files here: they are upstream assets. Site overrides live in site/layouts,
 site/assets and site/static.
 
-Also removed `config/_default/languages.toml` on purpose: KV generates a single-language
-`languages` block in site/hugo.yaml (Hugo merges language maps, so keeping the theme
+Also removed `config/_default/languages.toml` on purpose: KV sets a single `defaultContentLanguage` and `locale` in site/hugo.yaml (Hugo merges language maps, so keeping the theme
 default would build a second English tree).
 
 ### 站点字体 preload（本地补丁）
@@ -20,3 +19,8 @@ default would build a second English tree).
 搜索、代码复制等资源 URL。部署只排除安装目录根部的 `/data/`，不能排除主题数据。
 站点自己的 `site/data/{contact,media,share}.yml` 来自同一提交的 `exampleSite/data/`，
 不引入演示站账号、作者资料或文章。默认头像使用主题随附图标，可在后台替换。
+
+`config/_default/module.toml` 不随包部署：KV 用本地主题和预编译 CSS，
+安装器可使用标准版 Hugo，不要求该模块声明里的 Extended 版。
+`assets/js/data/mathjax.js` 和 `static/assets/js/data/mathjax.js` 来自上游（静态副本仅清理行尾空格）；
+它们是公式初始化脚本，不是运行期数据。
