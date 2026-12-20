@@ -94,6 +94,7 @@ const results = [];
 function check(name, fn) {
   return async () => {
     const started = Date.now();
+    document.body.replaceChildren();
     try {
       await fn();
       results.push({ name, ok: true, ms: Date.now() - started });
@@ -110,9 +111,11 @@ function assert(condition, message) {
 let currentNode = null;
 
 function mount() {
+  // 每个用例从「干净的 body + 全新的容器」开始：视图之间不会互相污染，
+  // 也不会因为上一个用例残留的事件监听/定时器影响判断。
   const node = document.createElement('div');
   node.className = 'viewport';
-  document.body.append(node);
+  document.body.replaceChildren(node);
   currentNode = node;
   return node;
 }
