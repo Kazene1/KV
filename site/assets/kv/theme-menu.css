@@ -1,0 +1,17 @@
+/* The trigger is native details/summary; no Bootstrap JavaScript is needed. */
+#site-theme-menu > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+#site-theme-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+#site-theme-menu[open] > .dropdown-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  inset: auto auto 100% -0.25rem;
+  z-index: 1050;
+}

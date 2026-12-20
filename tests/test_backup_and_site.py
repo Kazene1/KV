@@ -169,6 +169,11 @@ def test_full_build_renders_post(admin_client):
         assert f"<h1 class=dynamic-title>{label}</h1>" in page
         assert re.search(rf"id=breadcrumb[^>]*>.*?<span>{label}</span>", page, re.DOTALL)
         assert "切换配色：浅色、深色或跟随系统" in page
+        menu = re.search(r"<details id=site-theme-menu[^>]*>.*?</details>", page, re.DOTALL)
+        assert menu is not None
+        assert "<summary " in menu[0]
+        assert "data-bs-toggle=dropdown" not in menu[0]
+        assert "/kv/theme-menu." in page
         for key in ("theme", bundle):
             asset = re.search(rf"/js/dist/{key}\.min\.[a-f0-9]{{64}}\.js", page)
             assert asset is not None
