@@ -158,6 +158,7 @@ def test_full_build_renders_post(admin_client):
     assert "data-kv-copyright-year=Asia/Shanghai" in footer[0]
     assert "Chirpy Hugo" not in footer[0]
     assert "gohugo.io" not in footer[0]
+    assert re.sub(r"<[^>]+>", "", footer[0]).strip().isdigit()
     assert "assets/kv/footer-year.js" in index
     assert "id=avatar" in index or 'id="avatar"' in index
     assert "fontawesome-free/css/all.min.css" in index

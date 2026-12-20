@@ -6,7 +6,7 @@
 {{- $year := (now.In $location).Format "2006" -}}
 <footer aria-label="Site Info" class="d-flex flex-column justify-content-center text-muted flex-lg-row justify-content-lg-between align-items-lg-center pb-lg-3">
   <p>
-    {{- range $i, $part := split (.Site.Params.footer.copyright | default "© :year :author") ":year" -}}
+    {{- range $i, $part := split (.Site.Params.footer.copyright | default ":year") ":year" -}}
       {{- if $i -}}<time datetime="{{ $year }}" data-kv-copyright-year="{{ $timezone }}">{{ $year }}</time>{{- end -}}
       {{- range $j, $text := split $part ":author" -}}
         {{- if $j -}}

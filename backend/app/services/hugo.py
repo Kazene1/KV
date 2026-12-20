@@ -257,7 +257,7 @@ def _render_config(settings_map: Dict[str, Any], pages: list[dict]) -> str:
     ]
     lines.append(f"  avatar: {_yaml_str(_avatar_url())}")
     lines.append("  footer:")
-    lines.append(f"    copyright: {_yaml_str(footer or '© :year :author')}")
+    lines.append(f"    copyright: {_yaml_str(footer or ':year')}")
     lines.append(f"    icp: {_yaml_str(icp)}")
     lines.append(f"    timezone: {_yaml_str(timezone)}")
     lines.extend(
