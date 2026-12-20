@@ -217,7 +217,14 @@ const CASES = [
   }),
 ];
 
+/** 在 Actions 里以 annotation 形式输出，方便没有日志下载权限时定位问题。 */
+function annotate(kind, message) {
+  const text = String(message).replaceAll('\n', ' ');
+  if (process.env.GITHUB_ACTIONS) console.log(`::${kind}::${text}`);
+}
+
 async function main() {
+  console.log(`node ${process.version} · base ${BASE} · user ${USER}`);
   await login();
   await makeDom();
   for (const run of CASES) await run();
@@ -228,7 +235,9 @@ async function main() {
     console.log(`${label} ${item.name} (${item.ms} ms)`);
     if (!item.ok) {
       failed += 1;
-      console.log(`    ${item.error?.stack?.split('\n').slice(0, 3).join('\n    ') || item.error}`);
+      const detail = item.error?.stack?.split('\n').slice(0, 4).join(' | ') || item.error;
+      console.log(`    ${detail}`);
+      annotate('error', `ui-smoke ${item.name}: ${detail}`);
     }
   }
   console.log(`\n${results.length - failed}/${results.length} 通过`);
@@ -237,5 +246,6 @@ async function main() {
 
 main().catch((error) => {
   console.error(error);
+  annotate('error', `ui-smoke 启动失败：${error?.message || error}`);
   process.exit(1);
 });
