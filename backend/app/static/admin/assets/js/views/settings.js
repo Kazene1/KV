@@ -128,7 +128,7 @@ function renderContent(panel, values) {
           ${field({ name: 'timezone', label: '时区', value: values.timezone, hint: 'IANA 名称，例如 Asia/Shanghai。' })}
           ${field({ name: 'page_size', label: '首页每页文章数', type: 'number', value: values.page_size, attrs: 'min="1" max="50"' })}
           ${field({ name: 'avatar_media_id', label: '头像媒体编号', type: 'number', value: values.avatar_media_id, attrs: 'min="0"', hint: '媒体库里图片的编号，0 表示不显示。' })}
-          ${field({ name: 'footer_text', label: '页脚文字', value: values.footer_text, attrs: 'maxlength="200"', hint: '可用占位符：<span class="mono">:year</span>、<span class="mono">:author</span>。' })}
+          ${field({ name: 'footer_text', label: '页脚文字', value: values.footer_text, attrs: 'maxlength="200"', hint: '纯文字，可用 <span class="mono">:year</span>（按站点时区自动更新）和 <span class="mono">:author</span>（作者）。' })}
           ${field({ name: 'icp', label: '备案号（可选）', value: values.icp, attrs: 'maxlength="60"', hint: '显示在页脚，例如 京ICP备00000000号。' })}
         </div>`
       )}

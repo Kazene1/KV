@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -151,6 +153,13 @@ def test_full_build_renders_post(admin_client):
     assert public.stat().st_mode & 0o777 == 0o755
     index = (public / "index.html").read_text(encoding="utf-8")
     assert "Build Me" in index
+    footer = re.search(r"<footer\b.*?</footer>", index, re.DOTALL)
+    assert footer is not None
+    assert "data-kv-copyright-year=Asia/Shanghai" in footer[0]
+    assert "Chirpy Hugo" not in footer[0]
+    assert "gohugo.io" not in footer[0]
+    assert re.sub(r"<[^>]+>", "", footer[0]).strip().isdigit()
+    assert "assets/kv/footer-year.js" in index
     assert "id=avatar" in index or 'id="avatar"' in index
     assert "fontawesome-free/css/all.min.css" in index
     assert "web-app-manifest-192x192.png" in index
@@ -172,3 +181,32 @@ def test_build_without_hugo_reports_error(admin_client, monkeypatch):
     result = hugo.build("test", wait=True)
     assert result["ok"] is False
     assert "hugo" in result["message"].lower()
+
+
+@pytest.mark.skipif(hugo.find_hugo() is None, reason="未安装 hugo")
+def test_footer_build_fallback_uses_site_year_and_preserves_custom_text(admin_client, tmp_path):
+    response = admin_client.put(
+        "/api/admin/settings",
+        json={
+            "values": {
+                "footer_text": "© :year :author · 手工写的 2020",
+                "icp": "测试备案",
+                "timezone": "Asia/Shanghai",
+            }
+        },
+    )
+    assert response.status_code == 200
+    hugo.generate()
+    proc = subprocess.run(
+        [hugo.find_hugo(), "--clock", "2026-12-31T16:00:00Z", "--destination", str(tmp_path)],
+        cwd=hugo.SITE_DIR,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    page = (tmp_path / "index.html").read_text(encoding="utf-8")
+    assert '<time datetime="2027" data-kv-copyright-year="Asia/Shanghai">2027</time>' in page
+    assert "手工写的 2020" in page
+    assert 'href="https://beian.miit.gov.cn/"' in page
+    assert "测试备案" in page
