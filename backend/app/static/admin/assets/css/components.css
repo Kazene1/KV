@@ -42,7 +42,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--kv-space-2);
-  min-height: 38px;
+  min-height: var(--kv-control-height);
   padding: 0 var(--kv-space-4);
   border: 1px solid transparent;
   border-radius: var(--kv-radius-md);
@@ -394,54 +394,51 @@ tbody td strong {
   font-weight: 600;
 }
 
-.field input[type='text'],
-.field input[type='password'],
-.field input[type='email'],
-.field input[type='number'],
-.field input[type='url'],
-.field input[type='search'],
-.field input[type='datetime-local'],
-.field select,
-.field textarea,
-input.input,
-select.input,
-textarea.input {
-  width: 100%;
-  min-height: 36px;
+/* 原生输入框默认也是文本类型；把普通表单、筛选和弹窗统一处理。
+ * 编辑器的标题和正文是写作画布，不使用通用输入框外观。 */
+input:where(:not([type='checkbox'], [type='radio'], [type='file'], [type='hidden'],
+                 [type='button'], [type='submit'], [type='reset'], .editor__title)),
+select,
+textarea:where(:not(.editor__body)) {
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--kv-control-height);
   padding: var(--kv-space-2) var(--kv-space-3);
   border: 1px solid var(--kv-color-border-strong);
   border-radius: var(--kv-radius-md);
   background: var(--kv-color-surface);
   color: var(--kv-color-ink);
   font-size: var(--kv-text-md);
+  line-height: var(--kv-leading-tight);
   transition:
     border-color var(--kv-duration-fast) var(--kv-ease),
     box-shadow var(--kv-duration-fast) var(--kv-ease);
 }
 
-.field textarea,
-textarea.input {
-  min-height: 96px;
-  line-height: 1.65;
+.field > :where(input:not([type='checkbox'], [type='radio'], [type='file'], .input--narrow), select, textarea),
+.input:where(:not(.input--narrow)) {
+  width: 100%;
+}
+
+textarea:where(:not(.editor__body)) {
+  min-height: var(--kv-textarea-height);
+  line-height: var(--kv-leading-normal);
   resize: vertical;
 }
 
-.field input:hover,
-.field select:hover,
-.field textarea:hover {
+:where(input:not([type='checkbox'], [type='radio'], [type='file'], .editor__title),
+       select, textarea:not(.editor__body)):hover {
   border-color: var(--kv-color-ink-faint);
 }
 
-.field input:focus,
-.field select:focus,
-.field textarea:focus {
+:where(input:not([type='checkbox'], [type='radio'], [type='file'], .editor__title),
+       select, textarea:not(.editor__body)):focus {
   outline: none;
   border-color: var(--kv-color-accent);
   box-shadow: 0 0 0 3px var(--kv-color-focus);
 }
 
-.field input::placeholder,
-.field textarea::placeholder {
+:where(input, textarea)::placeholder {
   color: var(--kv-color-ink-faint);
 }
 
@@ -477,33 +474,6 @@ textarea.input {
 
 .field .toolbar {
   margin-bottom: 0;
-}
-
-/* 工具栏里的搜索框与下拉：和 .field 里的控件同一套外观，但更紧凑 */
-.toolbar input[type='search'],
-.toolbar input[type='text'],
-.toolbar input[type='date'],
-.toolbar select {
-  min-height: 34px;
-  padding: 0 var(--kv-space-3);
-  border: 1px solid var(--kv-color-border-strong);
-  border-radius: var(--kv-radius-md);
-  background: var(--kv-color-surface);
-  color: var(--kv-color-ink);
-  font-size: var(--kv-text-sm);
-}
-
-.toolbar select {
-  padding-right: var(--kv-space-2);
-}
-
-.toolbar input[type='search']:focus,
-.toolbar input[type='text']:focus,
-.toolbar input[type='date']:focus,
-.toolbar select:focus {
-  outline: none;
-  border-color: var(--kv-color-accent);
-  box-shadow: 0 0 0 3px var(--kv-color-focus);
 }
 
 /* 列表里的标题 + 路径 */

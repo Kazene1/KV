@@ -28,9 +28,9 @@
     <symbol id="i-backup" viewBox="0 0 24 24"><path d="M12 3 4 7v10l8 4 8-4V7l-8-4zm0 2.2 5.6 2.8L12 10.8 6.4 8 12 5.2zM6 9.6l5 2.5v6.3l-5-2.5V9.6zm7 8.8v-6.3l5-2.5v6.3l-5 2.5z"/></symbol>
     <symbol id="i-account" viewBox="0 0 24 24"><path d="M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 10c4.4 0 8 2 8 4.5V21H4v-2.5C4 16 7.6 14 12 14z"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h16v2H4v-2z"/></symbol>
-    <symbol id="i-sun" viewBox="0 0 24 24"><path d="M12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-13a1 1 0 0 1 1 1v1.5a1 1 0 0 1-2 0V5a1 1 0 0 1 1-1zm0 16v1.5a1 1 0 0 1-2 0V20a1 1 0 0 1 2 0zM4 12a1 1 0 0 1 1-1h1.5a1 1 0 0 1 0 2H5a1 1 0 0 1-1-1zm14.5 0a1 1 0 0 1 1-1H21a1 1 0 0 1 0 2h-1.5a1 1 0 0 1-1-1z"/></symbol>
-    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 13.2A9 9 0 1 1 10.8 3a7.2 7.2 0 0 0 10.2 10.2z"/></symbol>
-    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 3h7v7h-2V6.4l-8.3 8.3-1.4-1.4L17.6 5H14V3zM5 5h5v2H7v10h10v-3h2v5H5V5z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19m0-14-1.5 1.5m-11 11L5 19"/></g></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.9 13.3A9 9 0 0 1 10.7 3.1a9 9 0 1 0 10.2 10.2Z"/></g></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5h6v6m0-6-9 9m7-1v6H5V7h6"/></g></symbol>
   </svg>
 
   <a class="skip-link" href="#view">跳到主内容</a>
@@ -69,8 +69,8 @@
           <a class="icon-btn" id="open-site" href="#" target="_blank" rel="noopener" aria-label="打开博客" hidden>
             <svg aria-hidden="true"><use href="#i-external"></use></svg>
           </a>
-          <button class="icon-btn" id="theme-toggle" type="button" aria-label="切换深浅色">
-            <svg aria-hidden="true"><use href="#i-sun"></use></svg>
+          <button class="icon-btn" id="theme-toggle" type="button" aria-label="切换到深色模式" title="切换到深色模式">
+            <svg aria-hidden="true"><use href="#i-moon"></use></svg>
           </button>
           <span class="user" id="current-user"></span>
           <button class="btn btn--ghost btn--small" id="logout" type="button">退出</button>

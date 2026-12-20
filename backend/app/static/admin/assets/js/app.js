@@ -38,7 +38,12 @@ const titleEl = $('#page-title');
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   localStorage.setItem('kv-theme', theme);
-  $('#theme-toggle use').setAttribute('href', theme === 'dark' ? '#i-moon' : '#i-sun');
+  const toggle = $('#theme-toggle');
+  const nextIsLight = theme === 'dark';
+  const label = nextIsLight ? '切换到浅色模式' : '切换到深色模式';
+  toggle.querySelector('use').setAttribute('href', nextIsLight ? '#i-sun' : '#i-moon');
+  toggle.setAttribute('aria-label', label);
+  toggle.title = label;
 }
 
 function initTheme() {
