@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # KV 一键安装：FastAPI 后台 + Hugo（Chirpy）静态站点 + Caddy + systemd。
 #
-# 用法（在服务器上以 root 执行）：
-#   sudo bash install.sh
+# 用法（在服务器上以 root 执行，两种都可以）：
+#   git clone https://github.com/Kazene1/KV.git && cd KV && sudo bash install.sh
+#   curl -fsSL https://raw.githubusercontent.com/Kazene1/KV/main/install.sh -o kv-install.sh
+#   sudo bash kv-install.sh        # 没有 git 也行：脚本会自己下载源码包
 #
 # 无交互：
 #   sudo BLOG_DOMAIN=blog.example.com ADMIN_DOMAIN=admin.example.com \
@@ -17,8 +19,9 @@
 #   KV_ASSUME_YES=1              跳过确认
 #   KV_ALLOW_REINSTALL=1         允许在已有安装上重跑（保留 data/）
 #   KV_SKIP_CADDY=1              不安装/不配置 Caddy（已有反代时使用）
-#   KV_SRC                       源码目录，默认脚本所在目录
-#   KV_REPO_TARBALL              没有源码目录时从该地址下载（tar.gz）
+#   KV_SRC                       源码目录，默认脚本所在目录（没有源码时自动下载）
+#   KV_REPO_BRANCH               下载哪个分支，默认 main
+#   KV_REPO_TARBALL              覆盖源码包地址（tar.gz）
 set -Eeuo pipefail
 
 KV_HOME="${KV_HOME:-/opt/kv}"
@@ -34,7 +37,9 @@ KV_ASSUME_YES="${KV_ASSUME_YES:-0}"
 KV_ALLOW_REINSTALL="${KV_ALLOW_REINSTALL:-0}"
 KV_SKIP_CADDY="${KV_SKIP_CADDY:-0}"
 KV_SRC="${KV_SRC:-$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || pwd)}"
-KV_REPO_TARBALL="${KV_REPO_TARBALL:-https://codeload.github.com/Kazene1/KV/tar.gz/refs/heads/main}"
+KV_REPO_BRANCH="${KV_REPO_BRANCH:-main}"
+KV_REPO_TARBALL="${KV_REPO_TARBALL:-https://codeload.github.com/Kazene1/KV/tar.gz/refs/heads/${KV_REPO_BRANCH}}"
+SOURCE_TMP=""
 
 C_RESET=$'\033[0m'; C_BOLD=$'\033[1m'; C_GREEN=$'\033[32m'; C_YELLOW=$'\033[33m'; C_RED=$'\033[31m'
 log()  { printf '%s==>%s %s\n' "$C_BOLD" "$C_RESET" "$*"; }
@@ -43,8 +48,30 @@ warn() { printf '%s  !%s %s\n' "$C_YELLOW" "$C_RESET" "$*"; }
 die()  { printf '%s  ✗ %s%s\n' "$C_RED" "$*" "$C_RESET" >&2; exit 1; }
 trap 'die "第 $LINENO 行执行失败，安装中断"' ERR
 
+#: 用 curl 或 wget 取 URL 到 stdout；两者都没有时返回 1（由调用方决定怎么报错）
+http_get() {
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL --max-time "${2:-20}" "$1"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -qO- --timeout="${2:-20}" "$1"
+  else
+    return 1
+  fi
+}
+
+#: 下载到文件
+http_download() {
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL "$1" -o "$2"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -qO "$2" "$1"
+  else
+    return 1
+  fi
+}
+
 if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
-  sed -n '2,26p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  awk 'NR > 1 && /^set -/ { exit } NR > 1 && /^#/ { sub(/^# ?/, ""); print }' "${BASH_SOURCE[0]}"
   exit 0
 fi
 
@@ -100,7 +127,7 @@ ask_domains() {
 
 public_ipv4() {
   for url in "https://api.ipify.org" "https://ifconfig.me/ip" "https://ipv4.icanhazip.com"; do
-    ip="$(curl -fsS --max-time 5 "$url" 2>/dev/null | tr -d '[:space:]' || true)"
+    ip="$(http_get "$url" 5 2>/dev/null | tr -d '[:space:]' || true)"
     if [ -n "$ip" ]; then printf '%s' "$ip"; return 0; fi
   done
   return 1
@@ -127,9 +154,9 @@ resolve_domains() {
 install_deps() {
   log "安装系统依赖"
   if [ "$PKG" = apt ]; then
-    pkg_install python3 python3-venv python3-pip curl ca-certificates rsync
+    pkg_install python3 python3-venv python3-pip curl ca-certificates rsync git tar
   else
-    pkg_install python3 python3-pip curl ca-certificates rsync
+    pkg_install python3 python3-pip curl ca-certificates rsync git tar
   fi
   python3 -c 'import venv, sqlite3' 2>/dev/null || die "python3 缺少 venv/sqlite3 模块"
   ok "Python $(python3 -c 'import sys; print(".".join(map(str, sys.version_info[:2])))')"
@@ -171,11 +198,12 @@ fetch_source() {
     ok "使用本地源码：${SRC_DIR}"
     return
   fi
-  log "下载源码包"
-  tmp="$(mktemp -d)"
-  curl -fsSL "$KV_REPO_TARBALL" -o "${tmp}/kv.tar.gz" || die "源码下载失败"
-  tar -xzf "${tmp}/kv.tar.gz" -C "$tmp"
-  SRC_DIR="$(find "$tmp" -maxdepth 2 -name backend -type d -printf '%h\n' | head -1)"
+  log "下载源码包（分支 ${KV_REPO_BRANCH}）"
+  SOURCE_TMP="$(mktemp -d)"
+  http_download "$KV_REPO_TARBALL" "${SOURCE_TMP}/kv.tar.gz" \
+    || die "源码下载失败：${KV_REPO_TARBALL}（检查网络，或用 KV_SRC 指定本地源码目录）"
+  tar -xzf "${SOURCE_TMP}/kv.tar.gz" -C "$SOURCE_TMP"
+  SRC_DIR="$(find "$SOURCE_TMP" -maxdepth 2 -name backend -type d -printf '%h\n' | head -1)"
   [ -n "$SRC_DIR" ] || die "源码包结构异常"
 }
 
@@ -331,6 +359,8 @@ ${C_BOLD}安装完成${C_RESET}
   请立刻创建管理员账号，并把这个授权码保存到密码管理器；它只在这里显示一次，
   也可在服务器的 ${KV_HOME}/config.json 里查看。
 
+源码位置：${KV_HOME}（从 ${KV_REPO_BRANCH} 分支的最新代码安装；升级可重跑本脚本）
+
 常用命令：
   kv status        查看服务与站点状态
   kv logs          查看最近日志
@@ -347,9 +377,9 @@ EOF
 
 main() {
   detect_os
+  install_deps
   ask_domains
   resolve_domains
-  install_deps
   create_user
   fetch_source
   sync_files
