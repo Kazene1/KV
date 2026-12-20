@@ -144,8 +144,9 @@ const CASES = [
     const node = mount();
     await view.render(node, context(['dashboard']));
     assert(node.querySelector('.grid-cards .stat'), '缺少统计卡片');
-    assert(node.querySelector('[data-action="build"]'), '缺少构建按钮');
-    assert(node.querySelector('.chart__bar'), '缺少访客趋势图');
+    assert(node.querySelector('.dashboard-start .btn[href="#/editor"]'), '缺少写新文章入口');
+    assert(node.querySelector('a[href="#/settings/build"]'), '缺少构建详情入口');
+    assert(!node.querySelector('.chart, [data-action="build"]'), '保留了重复构建按钮或访客图表');
   }),
 
   check('文章列表 + 筛选器', async () => {
@@ -186,12 +187,13 @@ const CASES = [
     assert(node.querySelector('.card'), '页面没有渲染出卡片');
   }),
 
-  check('访客与封禁', async () => {
-    const view = await load('views/visitors.js');
-    const node = mount();
-    await view.render(node, context(['visitors']));
-    assert(node.querySelector('.card'), '页面没有渲染出卡片');
-    assert(node.textContent.includes('封禁'), '缺少封禁区域');
+  check('后台导航只展示核心功能', async () => {
+    const response = await fetch(`${BASE}/admin/`);
+    assert(response.ok, '后台入口不可访问');
+    const { document: page } = new JSDOM(await response.text()).window;
+    const routes = [...page.querySelectorAll('#nav [data-route]')].map((link) => link.dataset.route);
+    assert(routes.join(',') === 'dashboard,posts,media,comments,settings,backup,account', `导航不匹配：${routes}`);
+    assert(page.querySelectorAll('a[aria-label="打开博客"]').length === 1, '打开博客入口重复');
   }),
 
   check('设置：内容面板 + Tab 切换', async () => {

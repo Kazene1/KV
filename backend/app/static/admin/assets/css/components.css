@@ -42,12 +42,12 @@
   align-items: center;
   justify-content: center;
   gap: var(--kv-space-2);
-  min-height: 34px;
+  min-height: 38px;
   padding: 0 var(--kv-space-4);
   border: 1px solid transparent;
   border-radius: var(--kv-radius-md);
   background: var(--kv-color-accent);
-  color: #fff;
+  color: var(--kv-color-on-accent);
   font-size: var(--kv-text-sm);
   font-weight: 550;
   white-space: nowrap;
@@ -55,15 +55,20 @@
     background var(--kv-duration-fast) var(--kv-ease),
     border-color var(--kv-duration-fast) var(--kv-ease),
     color var(--kv-duration-fast) var(--kv-ease),
-    transform var(--kv-duration-fast) var(--kv-ease);
+    transform var(--kv-duration-fast) var(--kv-ease),
+    box-shadow var(--kv-duration-fast) var(--kv-ease);
+}
+
+.btn:not(.btn--ghost, .btn--quiet, .btn--danger):not(:disabled) {
+  box-shadow: var(--kv-shadow-button);
 }
 
 .btn:hover {
   background: var(--kv-color-accent-hover);
-  color: #fff;
+  color: var(--kv-color-on-accent);
 }
 
-.btn:active {
+.btn:active:not(:disabled) {
   transform: translateY(1px);
 }
 
@@ -242,83 +247,6 @@ label.btn input[type='file'] {
 .stat__extra {
   color: var(--kv-color-ink-muted);
   font-size: var(--kv-text-xs);
-}
-
-.chart {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--kv-space-2);
-  height: 148px;
-  padding-top: var(--kv-space-2);
-}
-
-.chart__bar {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
-  gap: var(--kv-space-2);
-  height: 100%;
-}
-
-.chart__fill {
-  width: 100%;
-  max-width: 26px;
-  min-height: 2px;
-  border-radius: var(--kv-radius-sm) var(--kv-radius-sm) 2px 2px;
-  background: linear-gradient(180deg, var(--kv-color-accent) 0%, var(--kv-color-accent-soft) 160%);
-  transition: opacity var(--kv-duration-fast) var(--kv-ease);
-}
-
-.chart__bar:hover .chart__fill {
-  opacity: 0.75;
-}
-
-.chart__label {
-  color: var(--kv-color-ink-faint);
-  font-size: var(--kv-text-2xs);
-  font-variant-numeric: tabular-nums;
-}
-
-.bar-list {
-  display: grid;
-  gap: var(--kv-space-3);
-}
-
-.bar-row {
-  display: grid;
-  gap: var(--kv-space-1);
-}
-
-.bar-row__meta {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--kv-space-3);
-  margin-bottom: var(--kv-space-1);
-  font-size: var(--kv-text-xs);
-  font-variant-numeric: tabular-nums;
-}
-
-.bar-row__meta .mono {
-  overflow: hidden;
-  color: var(--kv-color-ink-soft);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.bar-row__track {
-  height: 6px;
-  border-radius: var(--kv-radius-pill);
-  background: var(--kv-color-surface-sunken);
-  overflow: hidden;
-}
-
-.bar-row__fill {
-  height: 100%;
-  border-radius: inherit;
-  background: var(--kv-color-accent);
-  opacity: 0.7;
 }
 
 /* ----------------------------------------------------------------- 徽章 */
@@ -804,4 +732,10 @@ details summary {
 
 details summary:hover {
   color: var(--kv-color-ink);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .btn:not(.btn--quiet, .btn--danger, :disabled, [aria-busy='true']):hover:not(:active) {
+    transform: translateY(-1px);
+  }
 }

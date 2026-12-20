@@ -41,8 +41,8 @@
   width: 30px;
   height: 30px;
   border-radius: var(--kv-radius-md);
-  background: var(--kv-color-ink);
-  color: var(--kv-color-surface);
+  background: var(--kv-color-accent);
+  color: var(--kv-color-on-accent);
   font-size: var(--kv-text-xs);
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -97,6 +97,7 @@
   flex: 0 0 auto;
   fill: currentColor;
   opacity: 0.7;
+  transition: transform var(--kv-duration-fast) var(--kv-ease);
 }
 
 .nav a:hover {
@@ -122,14 +123,6 @@
   font-size: var(--kv-text-2xs);
 }
 
-.sidebar__foot a {
-  color: var(--kv-color-ink-muted);
-}
-
-.sidebar__foot a:hover {
-  color: var(--kv-color-accent);
-}
-
 /* ----------------------------------------------------------------- 主体 */
 .shell {
   display: flex;
@@ -147,8 +140,7 @@
   height: var(--kv-topbar-height);
   padding: 0 var(--kv-space-5);
   border-bottom: 1px solid var(--kv-color-border);
-  background: color-mix(in srgb, var(--kv-color-canvas) 88%, transparent);
-  backdrop-filter: blur(8px);
+  background: var(--kv-color-surface);
 }
 
 #menu-toggle {
@@ -208,7 +200,7 @@
 /* ----------------------------------------------------------------- 栅格 */
 .grid-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
   gap: var(--kv-space-4);
 }
 
@@ -219,6 +211,7 @@
   align-items: start;
 }
 
+.grid-cards > .card + .card,
 .split > .card + .card {
   margin-top: 0;
 }
@@ -235,9 +228,7 @@
   min-height: 100vh;
   padding: var(--kv-space-5);
   place-items: center;
-  background:
-    radial-gradient(1000px 520px at 15% -10%, var(--kv-color-accent-soft), transparent 60%),
-    var(--kv-color-canvas);
+  background: var(--kv-color-canvas);
 }
 
 .auth__card {
@@ -288,13 +279,15 @@
   .sidebar {
     position: fixed;
     inset: 0 auto 0 0;
-    width: 268px;
+    width: min(268px, 85vw);
+    visibility: hidden;
     transform: translateX(-100%);
-    transition: transform var(--kv-duration) var(--kv-ease);
+    transition: transform var(--kv-duration) var(--kv-ease), visibility var(--kv-duration);
     box-shadow: var(--kv-shadow-lg);
   }
 
   body.nav-open .sidebar {
+    visibility: visible;
     transform: none;
   }
 
@@ -324,4 +317,29 @@
     left: var(--kv-space-3);
     justify-items: stretch;
   }
+}
+
+@media (max-width: 520px) {
+  .topbar__sub,
+  .topbar__actions .user { display: none; }
+}
+
+/* 新页面和登录卡出现时轻移一次，不持续播放。 */
+@media (prefers-reduced-motion: no-preference) {
+  .viewport > .page-head,
+  .viewport > .card,
+  .viewport > .grid-cards,
+  .viewport > .split,
+  .auth__card {
+    animation: kv-enter var(--kv-duration) var(--kv-ease) backwards;
+  }
+
+  @keyframes kv-enter {
+    from { opacity: 0; transform: translateY(var(--kv-motion-distance)); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .nav a:hover svg { transform: translateX(2px); }
 }

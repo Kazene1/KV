@@ -315,10 +315,14 @@
   }
 }
 
-/* ----------------------------------------------------------- 访客明细 */
-.visitor-ip {
-  font-family: var(--kv-font-mono);
-  font-size: var(--kv-text-2xs);
-  color: var(--kv-color-ink-soft);
+/* 工作台的首个操作：一张卡片，一个主按钮。 */
+.dashboard-start h3 {
+  margin-bottom: var(--kv-space-2);
+  font-size: var(--kv-text-lg);
 }
 
+.dashboard-start .row-actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  margin-top: var(--kv-space-3);
+}

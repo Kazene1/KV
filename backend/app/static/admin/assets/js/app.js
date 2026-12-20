@@ -10,7 +10,6 @@ import * as login from './views/login.js';
 import * as media from './views/media.js';
 import * as posts from './views/posts.js';
 import * as settings from './views/settings.js';
-import * as visitors from './views/visitors.js';
 
 const ROUTES = {
   dashboard: { title: '仪表盘', view: dashboard },
@@ -18,7 +17,6 @@ const ROUTES = {
   editor: { title: '编辑内容', view: editor },
   media: { title: '媒体库', view: media },
   comments: { title: '评论', view: comments },
-  visitors: { title: '访客与封禁', view: visitors },
   settings: { title: '站点设置', view: settings },
   backup: { title: '备份与恢复', view: backup },
   account: { title: '账号与安全', view: account },
@@ -115,14 +113,9 @@ function showApp() {
   userEl.textContent = state.user?.username || '';
   userEl.dataset.initial = (state.user?.username || '?').slice(0, 1);
   $('#version').textContent = state.version ? `v${state.version}` : '';
-  for (const link of [$('#site-link'), $('#open-site')]) {
-    if (state.siteUrl) {
-      link.href = state.siteUrl;
-      link.hidden = false;
-    } else {
-      link.hidden = true;
-    }
-  }
+  const link = $('#open-site');
+  link.hidden = !state.siteUrl;
+  if (state.siteUrl) link.href = state.siteUrl;
 }
 
 // ---------------------------------------------------------------- 启动
@@ -145,7 +138,7 @@ async function startApp() {
 async function boot() {
   initTheme();
   const drawer = {
-    toggle(open = document.body.classList.contains('nav-open')) {
+    toggle(open = !document.body.classList.contains('nav-open')) {
       document.body.classList.toggle('nav-open', open);
       $('#menu-toggle').setAttribute('aria-expanded', String(open));
     },
