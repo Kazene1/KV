@@ -242,3 +242,19 @@ def test_every_view_module_is_routed() -> None:
     assert actual == registered, (
         f"未注册的视图：{sorted(actual - registered)}；注册但不存在：{sorted(registered - actual)}"
     )
+
+
+# ----------------------------------------------------------------- 静态资源
+def test_font_stylesheets_reference_existing_files() -> None:
+    """字体 CSS 里的 url() 必须指向真实文件，否则会静默回退成系统字体。"""
+    font_dirs = [
+        APP / "static/admin/assets/fonts",
+        Path(__file__).resolve().parents[1] / "site/static/assets/fonts",
+    ]
+    missing = []
+    for directory in font_dirs:
+        for css in directory.glob("*.css"):
+            for url in re.findall(r"url\('([^']+)'\)", css.read_text()):
+                if not (css.parent / url).exists():
+                    missing.append(f"{css.relative_to(APP) if directory.is_relative_to(APP) else css}: {url}")
+    assert not missing, f"字体文件缺失：{missing}"
