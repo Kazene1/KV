@@ -64,10 +64,13 @@ async function route() {
   const { name, params } = parseHash();
   const entry = ROUTES[name];
   titleEl.textContent = entry.title;
+  $('#page-sub').textContent = state.status?.blog_host || '本地开发';
   $$('#nav a').forEach((link) => {
     link.setAttribute('aria-current', String(link.dataset.route === name));
   });
   document.body.classList.remove('nav-open');
+  $('#menu-toggle').setAttribute('aria-expanded', 'false');
+  viewEl.dataset.dirty = '0';
 
   const ctx = {
     params,
@@ -108,14 +111,17 @@ function showApp() {
   document.querySelector('.auth')?.remove();
   bootEl.hidden = true;
   appEl.hidden = false;
-  $('#current-user').textContent = state.user?.username || '';
+  const userEl = $('#current-user');
+  userEl.textContent = state.user?.username || '';
+  userEl.dataset.initial = (state.user?.username || '?').slice(0, 1);
   $('#version').textContent = state.version ? `v${state.version}` : '';
-  const link = $('#site-link');
-  if (state.siteUrl) {
-    link.href = state.siteUrl;
-    link.hidden = false;
-  } else {
-    link.hidden = true;
+  for (const link of [$('#site-link'), $('#open-site')]) {
+    if (state.siteUrl) {
+      link.href = state.siteUrl;
+      link.hidden = false;
+    } else {
+      link.hidden = true;
+    }
   }
 }
 
@@ -138,7 +144,24 @@ async function startApp() {
 
 async function boot() {
   initTheme();
-  $('#menu-toggle').addEventListener('click', () => document.body.classList.toggle('nav-open'));
+  const drawer = {
+    toggle(open = document.body.classList.contains('nav-open')) {
+      document.body.classList.toggle('nav-open', open);
+      $('#menu-toggle').setAttribute('aria-expanded', String(open));
+    },
+  };
+  $('#menu-toggle').addEventListener('click', () => drawer.toggle());
+  document.addEventListener('click', (event) => {
+    if (!document.body.classList.contains('nav-open')) return;
+    if (event.target.closest('#sidebar') || event.target.closest('#menu-toggle')) return;
+    drawer.toggle(false);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') drawer.toggle(false);
+  });
+  window.addEventListener('beforeunload', (event) => {
+    if (viewEl.dataset.dirty === '1') event.preventDefault();
+  });
   $('#logout').addEventListener('click', async () => {
     try {
       await api.post('/api/admin/logout', {});

@@ -2,13 +2,15 @@
 PY ?= .venv/bin/python
 SITE ?= site
 
-.PHONY: help venv test lint fmt build preview
+.PHONY: help venv seed test lint fmt build preview smoke
 
 help:
 	@echo "make venv        创建虚拟环境并装好依赖（含 hugo）"
 	@echo "make test        跑测试"
 	@echo "make lint        代码检查"
 	@echo "make fmt         格式化"
+	@echo "make seed        生成带演示数据的实例（.devhome/）"
+	@echo "make smoke       后台界面冒烟（需先 make seed 并启动后端）"
 	@echo "make build       用当前 site/ 目录构建一次静态站"
 	@echo "make preview     启动本地同源预览（需先 make build）"
 
@@ -16,6 +18,12 @@ venv:
 	python3 -m venv .venv
 	.venv/bin/pip install -q --upgrade pip
 	.venv/bin/pip install -q -r requirements-dev.txt "hugo==0.172.1"
+
+seed:
+	$(PY) scripts/dev-seed.py --home .devhome --build
+
+smoke:
+	node scripts/ui-smoke.mjs
 
 test:
 	$(PY) -m pytest -q

@@ -5,11 +5,17 @@ from __future__ import annotations
 from fastapi import HTTPException, Request
 
 from ..core import http as http_core
+from ..core import sessions
 from ..services import auth
 
 
+def optional_user(request: Request) -> dict | None:
+    """读会话但不强制登录（登录页、状态接口用）。"""
+    return auth.user_for_token(sessions.current_token(request))
+
+
 def current_user(request: Request) -> dict:
-    user = auth.current_user(request)
+    user = optional_user(request)
     if user is None:
         raise HTTPException(status_code=401, detail="请先登录")
     return user

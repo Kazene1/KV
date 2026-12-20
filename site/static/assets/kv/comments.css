@@ -1,27 +1,40 @@
-/* Comment board that talks to the KV backend. Uses Chirpy's CSS variables so it
-   follows the light/dark theme automatically. */
+/*
+ * 评论组件样式
+ *
+ * 与主题共享 CSS 变量（--main-border-color / --text-muted-color / --bs-body-bg …），
+ * 因此深浅色切换、主题改色都会自动跟随，不需要在这里写两套颜色。
+ * 字体沿用 KV 排版层定义的 --kv-font-* 变量。
+ */
 .kv-comments {
-  margin-top: 2.5rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--main-border-color, #e9ecef);
+  --kv-comments-border: var(--main-border-color, var(--bs-border-color, #e4e1da));
+  --kv-comments-muted: var(--text-muted-color, rgba(var(--bs-body-color-rgb, 27, 31, 36), 0.65));
+  --kv-comments-accent: var(--link-color, #2f5ed0);
+  --kv-comments-bg: var(--card-bg, var(--bs-body-bg, #fff));
+
+  margin-top: 2.75rem;
+  padding-top: 1.75rem;
+  border-top: 1px solid var(--kv-comments-border);
+  font-family: var(--kv-font-sans, inherit);
 }
 
 .kv-comments__title {
-  font-size: 1.15rem;
-  margin-bottom: 1rem;
+  margin-bottom: 1.1rem;
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .kv-comments__list {
   display: grid;
-  gap: 0.85rem;
+  gap: 0.75rem;
   margin-bottom: 1rem;
 }
 
 .kv-comment {
-  padding: 0.85rem 1rem;
-  border: 1px solid var(--main-border-color, #e9ecef);
-  border-radius: 0.6rem;
-  background: var(--card-bg, transparent);
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--kv-comments-border);
+  border-radius: 0.75rem;
+  background: var(--kv-comments-bg);
 }
 
 .kv-comment__meta {
@@ -29,71 +42,102 @@
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: baseline;
-  margin-bottom: 0.35rem;
-  font-size: 0.85rem;
-  color: var(--text-muted-color, #6c757d);
+  margin-bottom: 0.4rem;
+  color: var(--kv-comments-muted);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .kv-comment__author {
+  color: var(--bs-body-color, inherit);
   font-weight: 600;
-  color: var(--text-color, inherit);
 }
 
+/* 评论正文用阅读字体，和文章正文同一套字形 */
 .kv-comment__body {
   margin: 0;
+  font-family: var(--kv-font-reading, inherit);
+  font-size: 0.98rem;
+  line-height: 1.85;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  line-height: 1.65;
 }
 
 .kv-comments__empty {
   margin: 0 0 0.5rem;
-  color: var(--text-muted-color, #6c757d);
+  color: var(--kv-comments-muted);
+  font-size: 0.92rem;
 }
 
 .kv-comments__more {
-  margin-bottom: 1.25rem;
-  padding: 0.35rem 0.9rem;
-  border: 1px solid var(--main-border-color, #e9ecef);
-  border-radius: 0.4rem;
+  margin-bottom: 1.5rem;
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--kv-comments-border);
+  border-radius: 0.55rem;
   background: transparent;
   color: inherit;
+  font-size: 0.9rem;
   cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.kv-comments__more:hover {
+  border-color: var(--kv-comments-accent);
+  color: var(--kv-comments-accent);
 }
 
 .kv-comments__form {
   display: grid;
-  gap: 0.75rem;
+  gap: 0.85rem;
+  padding: 1.15rem;
+  border: 1px solid var(--kv-comments-border);
+  border-radius: 0.9rem;
+  background: var(--kv-comments-bg);
 }
 
 .kv-comments__row {
   display: grid;
-  gap: 0.75rem;
+  gap: 0.85rem;
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
 }
 
 .kv-comments__field {
   display: grid;
-  gap: 0.3rem;
-  font-size: 0.9rem;
+  gap: 0.35rem;
+  font-size: 0.88rem;
+}
+
+.kv-comments__field > span {
+  color: var(--kv-comments-muted);
 }
 
 .kv-comments__field input,
 .kv-comments__field textarea {
   width: 100%;
-  padding: 0.5rem 0.65rem;
-  border: 1px solid var(--main-border-color, #e9ecef);
-  border-radius: 0.4rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--kv-comments-border);
+  border-radius: 0.55rem;
   background: var(--main-bg, transparent);
   color: inherit;
   font: inherit;
+  font-size: 0.95rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.kv-comments__field input:focus,
+.kv-comments__field textarea:focus {
+  outline: none;
+  border-color: var(--kv-comments-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--kv-comments-accent) 22%, transparent);
 }
 
 .kv-comments__field textarea {
+  min-height: 6.5rem;
+  line-height: 1.7;
   resize: vertical;
-  min-height: 6rem;
 }
 
+/* 蜜罐字段：对访客不可见，但爬虫会填 */
 .kv-comments__hp {
   position: absolute;
   left: -9999px;
@@ -104,18 +148,25 @@
 
 .kv-comments__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
-  flex-wrap: wrap;
 }
 
 .kv-comments__actions button {
-  padding: 0.45rem 1.1rem;
+  padding: 0.45rem 1.2rem;
   border: 0;
-  border-radius: 0.4rem;
-  background: var(--button-bg, #1f6feb);
-  color: var(--button-color, #fff);
+  border-radius: 0.55rem;
+  background: var(--kv-comments-accent);
+  color: #fff;
+  font-size: 0.92rem;
+  font-weight: 550;
   cursor: pointer;
+  transition: filter 0.15s ease;
+}
+
+.kv-comments__actions button:hover {
+  filter: brightness(1.06);
 }
 
 .kv-comments__actions button:disabled {
@@ -123,14 +174,16 @@
   cursor: progress;
 }
 
-.kv-comments__status {
-  margin: 0;
-  font-size: 0.85rem;
-  color: var(--text-muted-color, #6c757d);
-}
-
+.kv-comments__status,
 .kv-comments__hint {
   margin: 0;
-  font-size: 0.85rem;
-  color: var(--text-muted-color, #6c757d);
+  color: var(--kv-comments-muted);
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+
+@media (max-width: 575.98px) {
+  .kv-comments__form {
+    padding: 0.9rem;
+  }
 }

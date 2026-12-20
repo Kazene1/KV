@@ -1,0 +1,130 @@
+/*
+ * 设计令牌（design tokens）
+ *
+ * 所有颜色、间距、字号、圆角、阴影、动效只允许从这里取值；组件与视图里不写魔法数字。
+ * 换肤/调整品牌色只改这一个文件。
+ *
+ * 命名：--kv-<类别>-<语义>-<可选状态>，例如 --kv-color-surface-raised。
+ */
+
+:root {
+  /* ---------------------------------------------------------------- 字体 */
+  --kv-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  --kv-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas,
+    'Liberation Mono', monospace;
+
+  /* 字号阶梯（1.15 比例，界面密度偏高） */
+  --kv-text-2xs: 0.6875rem; /* 11px：角标、表格辅助信息 */
+  --kv-text-xs: 0.75rem; /* 12px：辅助文字、表格 */
+  --kv-text-sm: 0.8125rem; /* 13px：正文默认 */
+  --kv-text-md: 0.875rem; /* 14px：输入框、强调正文 */
+  --kv-text-lg: 1rem; /* 16px：卡片标题 */
+  --kv-text-xl: 1.25rem; /* 20px：页面标题 */
+  --kv-text-2xl: 1.75rem; /* 28px：统计数字 */
+
+  --kv-leading-tight: 1.3;
+  --kv-leading-normal: 1.6;
+
+  /* ---------------------------------------------------------------- 间距 */
+  --kv-space-1: 0.25rem;
+  --kv-space-2: 0.5rem;
+  --kv-space-3: 0.75rem;
+  --kv-space-4: 1rem;
+  --kv-space-5: 1.5rem;
+  --kv-space-6: 2rem;
+  --kv-space-7: 3rem;
+
+  /* ---------------------------------------------------------------- 圆角 */
+  --kv-radius-sm: 6px;
+  --kv-radius-md: 9px;
+  --kv-radius-lg: 14px;
+  --kv-radius-pill: 999px;
+
+  /* ------------------------------------------------------------ 层级/动效 */
+  --kv-z-sidebar: 40;
+  --kv-z-topbar: 30;
+  --kv-z-overlay: 90;
+  --kv-z-toast: 100;
+  --kv-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --kv-duration-fast: 120ms;
+  --kv-duration: 180ms;
+
+  /* ------------------------------------------------------------ 布局尺寸 */
+  --kv-sidebar-width: 232px;
+  --kv-content-max: 1120px;
+  --kv-topbar-height: 60px;
+}
+
+/* ------------------------------------------------------------------ 浅色 */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  --kv-color-canvas: #f6f5f2; /* 页面底色：暖白纸 */
+  --kv-color-surface: #ffffff;
+  --kv-color-surface-sunken: #f1f0ec;
+  --kv-color-surface-hover: #f6f5f2;
+  --kv-color-border: #e4e1da;
+  --kv-color-border-strong: #d3cfc6;
+
+  --kv-color-ink: #1b1f24; /* 主要文字 */
+  --kv-color-ink-soft: #454b52;
+  --kv-color-ink-muted: #6c727a;
+  --kv-color-ink-faint: #9096a0;
+
+  --kv-color-accent: #2f5ed0; /* 墨蓝：链接、主按钮、选中态 */
+  --kv-color-accent-hover: #24499f;
+  --kv-color-accent-soft: #eaf0fd;
+
+  --kv-color-success: #1d7a4d;
+  --kv-color-success-soft: #e7f5ee;
+  --kv-color-warning: #9a6112;
+  --kv-color-warning-soft: #fbf0dc;
+  --kv-color-danger: #b3362a;
+  --kv-color-danger-soft: #fbe9e6;
+
+  --kv-color-focus: rgba(47, 94, 208, 0.32);
+
+  --kv-shadow-sm: 0 1px 2px rgba(22, 26, 33, 0.05);
+  --kv-shadow-md: 0 1px 2px rgba(22, 26, 33, 0.05), 0 10px 24px -16px rgba(22, 26, 33, 0.35);
+  --kv-shadow-lg: 0 24px 60px -24px rgba(22, 26, 33, 0.45);
+
+  --kv-color-code-bg: #f4f3ef;
+}
+
+/* ------------------------------------------------------------------ 深色 */
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --kv-color-canvas: #14161a;
+  --kv-color-surface: #1b1e23;
+  --kv-color-surface-sunken: #171a1e;
+  --kv-color-surface-hover: #22262c;
+  --kv-color-border: #2b3038;
+  --kv-color-border-strong: #3a4048;
+
+  --kv-color-ink: #e8eaee;
+  --kv-color-ink-soft: #c4c9d1;
+  --kv-color-ink-muted: #9aa1ab;
+  --kv-color-ink-faint: #767d87;
+
+  --kv-color-accent: #8ab0ff;
+  --kv-color-accent-hover: #a9c6ff;
+  --kv-color-accent-soft: #1e2b45;
+
+  --kv-color-success: #6fce9b;
+  --kv-color-success-soft: #163026;
+  --kv-color-warning: #e6b566;
+  --kv-color-warning-soft: #342814;
+  --kv-color-danger: #f08c80;
+  --kv-color-danger-soft: #3a1d1a;
+
+  --kv-color-focus: rgba(138, 176, 255, 0.35);
+
+  --kv-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --kv-shadow-md: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 28px -18px rgba(0, 0, 0, 0.8);
+  --kv-shadow-lg: 0 28px 64px -28px rgba(0, 0, 0, 0.9);
+
+  --kv-color-code-bg: #14161a;
+}

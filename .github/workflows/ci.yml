@@ -31,6 +31,46 @@ jobs:
       - name: 测试
         run: pytest -q
 
+  ui:
+    # 后台界面的无浏览器冒烟：真起一个后端，用 jsdom 跑每个视图的渲染
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt "hugo==0.172.1"
+          npm install --no-audit --no-fund
+
+      - name: 准备演示实例
+        run: python scripts/dev-seed.py --home .devhome --build
+
+      - name: 启动后端
+        run: |
+          cd backend
+          KV_HOME=../.devhome nohup ../.venv/bin/python -m uvicorn app.main:app --port 8080 > /tmp/kv.log 2>&1 &
+          for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/api/health && break; sleep 1; done
+
+      - name: 界面冒烟
+        env:
+          KV_USER: demo
+          KV_PASSWORD: demo-password-123
+        run: npm run ui:smoke
+
+      - name: 后端日志
+        if: failure()
+        run: cat /tmp/kv.log
+
   shell:
     runs-on: ubuntu-latest
     steps:

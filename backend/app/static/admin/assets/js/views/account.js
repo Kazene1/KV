@@ -41,7 +41,7 @@ export async function render(container, ctx) {
       </div>
     </div>
 
-    <div class="card" style="margin-top:1rem">
+    <div class="card mt-4">
       <div class="card__head"><h3>管理员账号</h3></div>
       <div class="table-wrap">
         <table>
@@ -71,14 +71,14 @@ export async function render(container, ctx) {
           </tbody>
         </table>
       </div>
-      <form class="toolbar" id="create-user" style="margin-top:1rem">
+      <form class="toolbar mt-4" id="create-user">
         <input name="username" placeholder="新管理员用户名" required minlength="1" maxlength="32">
         <input name="password" type="password" placeholder="初始密码（至少 8 位）" minlength="8" required>
         <button class="btn btn--small" type="submit">添加管理员</button>
       </form>
     </div>
 
-    <div class="card" style="margin-top:1rem">
+    <div class="card mt-4">
       <div class="card__head"><h3>登录记录</h3></div>
       <div class="table-wrap">
         <table>

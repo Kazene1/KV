@@ -1,0 +1,12 @@
+{
+  "name": "kv-ui",
+  "private": true,
+  "type": "module",
+  "description": "KV 后台前端的开发工具（唯一的运行时依赖是 jsdom，只用于无浏览器冒烟测试）",
+  "scripts": {
+    "ui:smoke": "node scripts/ui-smoke.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "^27.0.0"
+  }
+}

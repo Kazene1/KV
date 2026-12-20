@@ -19,6 +19,12 @@ site/hugo.yaml
 site/content/*
 !site/content/.gitkeep
 
+# 前端工具链（仅用于 jsdom 冒烟测试）
+node_modules/
+
+# 本地演示实例
+.devhome/
+
 # 编辑器 / 系统
 .DS_Store
 .idea/

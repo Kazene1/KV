@@ -64,8 +64,8 @@ site/                  # Hugo 工程（内容由后台生成）
   layouts/_partials/comments/kv.html   # 评论组件（接后台 API）
   static/assets/kv/    # 评论样式/脚本 + 浏览打点脚本
 deploy/systemd/        # kv.service
-scripts/               # kv（运维命令）、kv-site-apply、重置密码、旧站迁移、本地预览
-tests/                 # pytest：43 个用例，含真实 Hugo 构建
+scripts/               # kv（运维命令）、kv-site-apply、重置密码、旧站迁移、演示数据、本地预览
+tests/                 # pytest：55 个用例，含架构约束与真实 Hugo 构建
 ```
 
 ## 快速开始（VPS）
@@ -107,21 +107,25 @@ kv site apply      # 改完域名后重新生成 Caddyfile
 python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/pip install "hugo==0.172.1"     # PyPI 提供 Hugo 二进制
 
-# 终端 1：后端（数据落在仓库 data/）
-cd backend && KV_HOME=.. ../.venv/bin/uvicorn app.main:app --port 8080
+# 1. 造一个带演示数据的实例（管理员 demo / demo-password-123，数据在 .devhome/）
+.venv/bin/python scripts/dev-seed.py --build
 
-# 终端 2：前台预览（把 site/public 与 /api/* 放在同一个源上，等价于 Caddy）
+# 2. 后端
+cd backend && KV_HOME=../.devhome ../.venv/bin/uvicorn app.main:app --port 8080
+
+# 3. 前台预览：把 site/public 与 /api/* 放在同一个源上，等价于线上 Caddy
 KV_SITE_DIR=../site ../.venv/bin/python scripts/dev-preview.py --port 3000
 ```
 
-打开 <http://127.0.0.1:3000/> 看前台，<http://127.0.0.1:8080/admin/> 进后台（首次会要求
-授权码；本地可以在 `config.json` 里自己填一个 `setup_token`）。
+打开 <http://127.0.0.1:3000/> 看前台，<http://127.0.0.1:8080/admin/> 进后台
+（`make venv dev` 之后也可以直接用 `make seed` / `make preview`）。
 
 测试与检查：
 
 ```bash
-.venv/bin/ruff check backend tests
-.venv/bin/python -m pytest
+.venv/bin/ruff check backend tests        # 静态检查
+.venv/bin/python -m pytest                # 后端 + 架构约束（55 个用例）
+npm install && npm run ui:smoke           # 后台界面冒烟（jsdom，无浏览器）
 ```
 
 ## 后台能做什么
@@ -137,6 +141,19 @@ KV_SITE_DIR=../site ../.venv/bin/python scripts/dev-preview.py --port 3000
 | 域名与构建 | 修改博客/后台域名与 TLS 模式，预览生成的 Caddyfile，手动重建 |
 | 备份 | 内容 JSON 导出/导入、完整 SQLite 快照下载 |
 | 账号 | 改密、会话列表与注销、多管理员、登录记录 |
+
+## 字体
+
+三套字体全部自托管（不请求 Google Fonts / jsDelivr，国内可用），许可都是 SIL OFL 1.1：
+
+| 用途 | 字体 | 说明 |
+| --- | --- | --- |
+| 博客正文 | [霞鹜文楷 Screen](https://github.com/lxgw/LxgwWenKai-Screen) | 中英文同一字形家族，按 unicode-range 切 97 片，只下载用到的字 |
+| 界面与标题 | [Inter](https://rsms.me/inter/) | 可变字重，数字等宽特性好，13–14px 下清晰 |
+| 代码 | [JetBrains Mono](https://www.jetbrains.com/lp/mono/) | `0/O`、`1/l/I` 区分明显 |
+
+排版规则在 `site/static/assets/kv/typography.css`（博客）与后台 `assets/css/tokens.css`；
+字体文件与版权声明在 `assets/fonts/`。换字体只改 CSS 变量，不需要动模板。
 
 ## 主题与自定义
 
@@ -170,7 +187,11 @@ sudo -u kv env KV_HOME=/opt/kv /opt/kv/.venv/bin/python \
 
 ## 文档
 
+- [AGENTS.md](AGENTS.md) — 目录地图、硬性约束、改功能前必读（人/AI 同一份）
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 分层、数据模型、构建管线、设计取舍
+- [docs/DESIGN.md](docs/DESIGN.md) — 设计令牌、组件清单、页面骨架、可访问性
+- [docs/EXTENDING.md](docs/EXTENDING.md) — 加接口/设置/表/页面/公开接口的具体步骤
+- [docs/SECURITY.md](docs/SECURITY.md) — 威胁模型、防线清单、上线检查表
 - [docs/OPERATIONS.md](docs/OPERATIONS.md) — 安装、升级、备份、排查、换用 Nginx
 - [docs/MIGRATION.md](docs/MIGRATION.md) — 与 blog-l-ui 的差异与迁移清单
 

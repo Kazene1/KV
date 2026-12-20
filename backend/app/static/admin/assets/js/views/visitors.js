@@ -27,7 +27,7 @@ export async function render(container, ctx) {
     .map(
       (item) => `<tr>
         <td class="small muted nowrap">${fmtDate(item.ts)}</td>
-        <td class="mono">${esc(item.ip_mask)}</td>
+        <td class="visitor-ip">${esc(item.ip_mask)}</td>
         <td class="mono small">${esc(item.path)}</td>
         <td class="small muted">${esc(item.ua || '—')}</td>
       </tr>`
@@ -57,7 +57,7 @@ export async function render(container, ctx) {
       </div>
     </div>
 
-    <div class="card" style="margin-top:1rem">
+    <div class="card mt-4">
       <div class="card__head"><h3>IP 封禁</h3></div>
       <form class="toolbar" id="ban-form">
         <input name="cidr" placeholder="IP 或网段，例如 1.2.3.4 或 1.2.3.0/24" required>
@@ -82,7 +82,7 @@ export async function render(container, ctx) {
       }
     </div>
 
-    <div class="card" style="margin-top:1rem">
+    <div class="card mt-4">
       <div class="card__head"><h3>访客明细</h3><span class="muted small">共 ${fmtNumber(list.total)} 条</span></div>
       <div class="toolbar">
         <input type="date" id="visit-day" value="${esc(state.day)}">

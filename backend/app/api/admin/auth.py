@@ -9,6 +9,7 @@ from ... import settings
 from ...core import http as http_core
 from ...core import ips, limits, sessions
 from ...services import auth
+from .. import deps
 
 router = APIRouter(tags=["admin-auth"])
 
@@ -28,7 +29,7 @@ class LoginBody(BaseModel):
 def status(request: Request) -> dict:
     """未登录可读的最小状态：前端据此决定显示「初始化」还是「登录」。"""
     cfg = settings.config()
-    user = auth.current_user(request)
+    user = deps.optional_user(request)
     return {
         "setup_required": auth.setup_required(),
         "authenticated": user is not None,
@@ -71,6 +72,6 @@ def login(body: LoginBody, request: Request, response: Response) -> dict:
 
 @router.post("/logout", dependencies=[Depends(http_core.require_same_origin)])
 def logout(request: Request, response: Response) -> dict:
-    auth.logout(request)
+    sessions.revoke(sessions.current_token(request))
     sessions.clear_cookie(response)
     return {"ok": True}

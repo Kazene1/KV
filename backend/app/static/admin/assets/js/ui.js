@@ -57,6 +57,7 @@ export function toast(message, kind = 'info') {
 export function modal({ title, body = '', actions = [{ label: '关闭', value: null }] }) {
   return new Promise((resolve) => {
     const root = document.getElementById('modal-root');
+    const opener = document.activeElement;
     const backdrop = document.createElement('div');
     backdrop.className = 'modal-backdrop';
     backdrop.innerHTML = `
@@ -76,6 +77,7 @@ export function modal({ title, body = '', actions = [{ label: '关闭', value: n
     const close = (value) => {
       backdrop.remove();
       document.removeEventListener('keydown', onKey);
+      if (opener instanceof HTMLElement) opener.focus();
       resolve(value);
     };
     const onKey = (event) => {
@@ -112,9 +114,46 @@ export async function confirmAction(message, confirmLabel = '确认') {
   return result === true;
 }
 
-export function pageHead(title, actionsHtml = '') {
-  return `<div class="page-head"><h2>${esc(title)}</h2>
-    ${actionsHtml ? `<div class="page-head__actions">${actionsHtml}</div>` : ''}</div>`;
+/**
+ * 页面标题条：标题 + 可选说明 + 右侧操作。
+ * 说明文字用于解释「这一页在管什么」，别把重要信息只放在按钮 tooltip 里。
+ */
+export function pageHead(title, actionsHtml = '', subtitle = '') {
+  return `<div class="page-head">
+    <div>
+      <h2>${esc(title)}</h2>
+      ${subtitle ? `<p>${esc(subtitle)}</p>` : ''}
+    </div>
+    ${actionsHtml ? `<div class="page-head__actions">${actionsHtml}</div>` : ''}
+  </div>`;
+}
+
+/**
+ * 给按钮加「进行中」状态并防重复点击：
+ *   await busy(button, () => api.post(...))
+ * 结束时无论成功失败都会恢复，异常继续向上抛。
+ */
+export async function busy(button, task) {
+  if (!button) return task();
+  const hadBusy = button.getAttribute('aria-busy');
+  button.setAttribute('aria-busy', 'true');
+  button.disabled = true;
+  try {
+    return await task();
+  } finally {
+    button.disabled = false;
+    if (hadBusy === null) button.removeAttribute('aria-busy');
+    else button.setAttribute('aria-busy', hadBusy);
+  }
+}
+
+/** 空状态：一句标题 + 一句解释 + 可选操作按钮。 */
+export function emptyState({ title, text = '', action = '' }) {
+  return `<div class="empty">
+    <strong>${esc(title)}</strong>
+    ${text ? `<p>${esc(text)}</p>` : ''}
+    ${action}
+  </div>`;
 }
 
 export function pagination({ page, pages, total }, onPage) {

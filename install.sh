@@ -189,6 +189,7 @@ sync_files() {
     --exclude '.git' --exclude '.venv' --exclude 'data' --exclude 'config.json' \
     --exclude 'site/public' --exclude 'site/content' --exclude 'site/resources' \
     --exclude '__pycache__' --exclude '.pytest_cache' --exclude '.ruff_cache' \
+    --exclude 'node_modules' --exclude '.devhome' --exclude '.github' \
     "${SRC_DIR}/" "${KV_HOME}/"
   chown -R "$KV_USER:$KV_GROUP" "$KV_HOME"
   ok "文件已就位"

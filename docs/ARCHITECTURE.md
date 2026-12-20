@@ -12,10 +12,14 @@ main.py    ── 组装以上所有
 
 | 层 | 允许做的事 | 不允许做的事 |
 | --- | --- | --- |
-| `api/` | 解析参数、校验登录、调用 service、映射错误码 | 写 SQL、碰文件系统 |
-| `services/` | 业务规则、事务、调用 core 工具 | 依赖 FastAPI 的 Request/Response |
-| `core/` | 密码、会话、IP、限流、图片嗅探、同源判断 | 依赖任何业务概念 |
+| `api/` | 解析参数、校验登录、调用 service、映射错误码 | 写 SQL、碰文件系统、直接 import 另一侧的 api |
+| `services/` | 业务规则、事务、调用 core 工具 | 依赖 FastAPI/Starlette/Pydantic，或 import api |
+| `core/` | 密码、会话、IP、限流、图片嗅探、同源判断（可用 `db`、`settings`） | 依赖业务层（services/api） |
 | `settings.py` | 目录布局、`config.json` 读取与热加载 | 业务逻辑 |
+
+这些边界不是口头约定：`tests/test_architecture.py` 用 AST 检查 import 图、`assert`、
+`print`、路由依赖、前端内联样式，越界直接测试失败。改架构时先改那个测试文件，
+再改代码——顺序反过来就会「悄悄」绕开约束。
 
 `api/admin` 与 `api/public` 互不引用：后台接口要求登录，公开接口（评论、打点、媒体）
 不要求，混在一起最容易漏鉴权。
@@ -80,16 +84,35 @@ main.py    ── 组装以上所有
 - 页面 → `/<slug>/`（front matter 里写死 `url`）
 - 归档 → `/archives/`（自动生成）
 
-## 5. 与主题的边界
+## 5. 前端结构
+
+后台是「无构建步骤」的原生 ES 模块应用，分成四层：
+
+| 文件 | 职责 |
+| --- | --- |
+| `assets/js/app.js` | 主题、登录态、hash 路由（唯一的入口，ROUTES 是页面清单） |
+| `assets/js/api.js` | fetch 封装：JSON、错误消息、401 回调 |
+| `assets/js/ui.js` | 纯展示工具：转义、格式化、toast、modal、busy、分页 |
+| `assets/js/views/*.js` | 每个页面一个模块，导出 `render(container, ctx)` |
+
+样式分成 `tokens → base → components → layout → views` 五层，详见 [DESIGN.md](DESIGN.md)。
+
+验证方式有三道：`pytest`（后端）、`ruff`（Python 风格）、`npm run ui:smoke`（jsdom 渲染
+每个视图并打真实接口）。jsdom 不画像素，但能挡住白屏、未捕获异常、接口字段改名
+这类问题；视觉细节仍需人来点一遍。
+
+## 6. 与主题的边界
 
 - `site/themes/chirpy-hugo/` 是上游副本，不改文件（`VENDOR.md` 记录来源与两处必要差异：
   删除 `module.toml` 避免 Hugo Modules 依赖 Go；删除 `languages.toml` 因为站点自己声明语言）
 - 站点级覆盖放在 `site/layouts/`、`site/assets/`、`site/static/`
 - 评论组件通过 theme 的 `comments/<provider>.html` 约定接入，不 fork 主题
+- 字体与阅读排版是站点级的 `site/static/assets/kv/typography.css` + 自托管字体，
+  在主题样式之后加载，只覆盖字体相关规则（详见 [DESIGN.md](DESIGN.md)）
 - 站点的 `params` 深合并主题默认值；但 `markup`、`languages`、`outputs` 等分类是**整体替换**，
   所以生成的 `hugo.yaml` 里把这些分类写全（这也是主题 `docs/CONFIG.md` 的契约）
 
-## 6. 关键取舍
+## 7. 关键取舍
 
 | 决定 | 原因 |
 | --- | --- |
@@ -100,7 +123,7 @@ main.py    ── 组装以上所有
 | 媒体走 `/media/<id>` 而非复制进静态目录 | 上传即生效，不必每次构建复制图片；带 ETag 与一年缓存 |
 | 内容生成物全部可删除重建 | `site/content`、`site/hugo.yaml`、`site/public` 都不进版本库 |
 
-## 7. 扩展点
+## 8. 扩展点
 
 - **换主题**：把新主题放进 `site/themes/`，改 `services/hugo.py` 里 `theme:` 与菜单/参数映射
 - **换评论系统**：`site_settings.comments_enabled` 决定 `comments.provider`；也可以直接改成

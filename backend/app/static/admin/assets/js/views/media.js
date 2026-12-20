@@ -47,15 +47,15 @@ export async function render(container, ctx) {
       <div class="toolbar">
         <input type="search" id="media-q" placeholder="搜索文件名" value="${esc(state.q)}">
         <span class="spacer"></span>
-        <label class="btn btn--ghost btn--small" style="cursor:pointer">
+        <label class="btn btn--ghost btn--small">
           上传图片<input type="file" id="media-input" accept="image/*" multiple hidden>
         </label>
       </div>
       <div class="upload-zone" id="upload-zone">把图片拖到这里，或点击选择文件<br>
         <span class="small">支持 JPEG / PNG / GIF / WebP / AVIF，单张不超过 15 MB</span>
       </div>
-      <div class="media-grid" id="media-grid" style="margin-top:1rem">
-        ${grid || '<p class="empty" style="grid-column:1/-1">媒体库是空的，上传第一张图片吧。</p>'}
+      <div class="media-grid mt-4" id="media-grid">
+        ${grid || '<div class="media-grid__empty"><p class="muted small">媒体库是空的，把图片拖进上面的区域即可上传。</p></div>'}
       </div>
       <div id="pager"></div>
       <p class="card__note">图片地址形如 <span class="mono">/media/12</span>，在文章里写

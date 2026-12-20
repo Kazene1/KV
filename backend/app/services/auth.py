@@ -5,8 +5,6 @@ from __future__ import annotations
 import hmac
 from typing import Optional
 
-from fastapi import Request
-
 from .. import clock, db, settings
 from ..core import limits, passwords, sessions
 
@@ -98,13 +96,12 @@ def authenticate(
     return {"token": token, "user": {"id": row["id"], "username": row["username"]}}
 
 
-def current_user(request: Request) -> Optional[dict]:
-    token = sessions.current_token(request)
+def user_for_token(token: Optional[str]) -> Optional[dict]:
+    """把会话令牌换成用户；令牌无效或过期时返回 None。
+
+    这里只认令牌，不认 Request：HTTP 相关的读取（Cookie、头）属于 api 层。
+    """
     return sessions.resolve(token)
-
-
-def logout(request: Request) -> None:
-    sessions.revoke(sessions.current_token(request))
 
 
 def change_password(user: dict, old_password: str, new_password: str) -> None:

@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from ...core import sessions
 from ...services import auth
+from .. import deps
 
 router = APIRouter(tags=["admin-accounts"])
 
@@ -35,16 +36,13 @@ def _guard(exc: auth.AuthError) -> HTTPException:
 
 @router.get("/me")
 def me(request: Request) -> dict:
-    user = auth.current_user(request)
-    if user is None:
-        raise HTTPException(status_code=401, detail="请先登录")
+    user = deps.current_user(request)
     return {"user": user, "sessions": auth.list_sessions(user["id"])}
 
 
 @router.post("/password")
 def change_password(body: PasswordBody, request: Request) -> dict:
-    user = auth.current_user(request)
-    assert user is not None
+    user = deps.current_user(request)
     try:
         auth.change_password(user, body.old_password, body.new_password)
     except auth.AuthError as exc:
@@ -55,8 +53,7 @@ def change_password(body: PasswordBody, request: Request) -> dict:
 
 @router.delete("/sessions/{token_hash}")
 def revoke_session(token_hash: str, request: Request) -> dict:
-    current = auth.current_user(request)
-    assert current is not None
+    current = deps.current_user(request)
     own = {row["token_hash"] for row in auth.list_sessions(int(current["id"]))}
     if token_hash not in own:
         raise HTTPException(status_code=404, detail="会话不存在")
@@ -79,8 +76,7 @@ def create_account(body: CreateUserBody) -> dict:
 
 @router.post("/accounts/{user_id}/disabled")
 def set_disabled(user_id: int, body: DisabledBody, request: Request) -> dict:
-    current = auth.current_user(request)
-    assert current is not None
+    current = deps.current_user(request)
     try:
         auth.set_disabled(user_id, body.disabled, int(current["id"]))
     except auth.AuthError as exc:
@@ -99,8 +95,7 @@ def reset_password(user_id: int, body: ResetPasswordBody) -> dict:
 
 @router.delete("/accounts/{user_id}")
 def delete_account(user_id: int, request: Request) -> dict:
-    current = auth.current_user(request)
-    assert current is not None
+    current = deps.current_user(request)
     try:
         auth.delete_user(user_id, int(current["id"]))
     except auth.AuthError as exc:

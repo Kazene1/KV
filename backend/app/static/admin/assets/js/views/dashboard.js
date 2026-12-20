@@ -1,6 +1,6 @@
 /** 仪表盘：站点概况、访客趋势、构建状态、最近评论。 */
 import { api } from '../api.js';
-import { delegate, esc, fmtBytes, fmtDate, fmtNumber, pageHead, toast } from '../ui.js';
+import { busy, delegate, emptyState, esc, fmtBytes, fmtDate, fmtNumber, pageHead, toast } from '../ui.js';
 
 function chart(series) {
   const max = Math.max(1, ...series.map((item) => item.views));
@@ -43,10 +43,12 @@ export async function render(container, ctx) {
         : '<span class="badge">从未构建</span>';
 
   container.innerHTML = `
-    ${pageHead('仪表盘', `
-      <button class="btn btn--ghost" data-action="build">重新构建站点</button>
-      ${blogUrl ? `<a class="btn" href="${esc(blogUrl)}" target="_blank" rel="noopener">打开博客</a>` : ''}
-    `)}
+    ${pageHead(
+      '仪表盘',
+      `<button class="btn btn--ghost" data-action="build">重新构建站点</button>
+       ${blogUrl ? `<a class="btn" href="${esc(blogUrl)}" target="_blank" rel="noopener">打开博客</a>` : ''}`,
+      '发布、评论、访客与站点构建的当前状态。'
+    )}
     <div class="grid-cards">
       <div class="card stat">
         <span class="stat__label">已发布文章</span>
@@ -70,7 +72,7 @@ export async function render(container, ctx) {
       </div>
     </div>
 
-    <div class="split" style="margin-top:1rem">
+    <div class="split mt-4">
       <div class="card">
         <div class="card__head"><h3>最近 14 天浏览</h3><span class="badge">${esc(data.version)}</span></div>
         ${chart(visits.series)}
@@ -82,7 +84,7 @@ export async function render(container, ctx) {
       </div>
     </div>
 
-    <div class="split" style="margin-top:1rem">
+    <div class="split mt-4">
       <div class="card">
         <div class="card__head"><h3>最近评论</h3><a class="muted small" href="#/comments">全部评论</a></div>
         ${
@@ -94,7 +96,10 @@ export async function render(container, ctx) {
                     <span class="muted">${fmtDate(item.created_at)}</span></li>`
                 )
                 .join('')}</ul>`
-            : '<p class="muted small">还没有评论</p>'
+            : emptyState({
+                title: '还没有评论',
+                text: '前台文章页的评论提交后会出现在这里，取决于是否需要审核。',
+              })
         }
       </div>
       <div class="card">
@@ -110,16 +115,19 @@ export async function render(container, ctx) {
       </div>
     </div>`;
 
-  delegate(container, '[data-action="build"]', 'click', async (event, button) => {
-    button.disabled = true;
-    toast('正在构建，请稍候…');
-    try {
-      const result = await api.post('/api/admin/site/build', {});
-      toast(result.ok ? `构建成功（${result.duration_ms} ms）` : `构建失败：${result.message}`, result.ok ? 'ok' : 'error');
-      await render(container, ctx);
-    } catch (error) {
-      toast(error.message, 'error');
-      button.disabled = false;
-    }
-  });
+  delegate(container, '[data-action="build"]', 'click', (event, button) =>
+    busy(button, async () => {
+      toast('正在构建，请稍候…');
+      try {
+        const result = await api.post('/api/admin/site/build', {});
+        toast(
+          result.ok ? `构建成功（${result.duration_ms} ms）` : `构建失败：${result.message}`,
+          result.ok ? 'ok' : 'error'
+        );
+        await render(container, ctx);
+      } catch (error) {
+        toast(error.message, 'error');
+      }
+    })
+  );
 }
