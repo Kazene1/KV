@@ -1,0 +1,214 @@
+{{- $kind := partial "page-kind.html" . -}}
+{{- $type := partial "origin-type.html" . -}}
+{{- $origin := index hugo.Data.origin $type -}}
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f7f7">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1b1b1e">
+  {{- /* The exact upstream value. `&#32;` instead of a literal space keeps the
+         directives separate through the HTML minifier, which collapses spaces
+         inside attribute values and used to produce `user-scalable=noinitial-
+         scale=1` (an invalid viewport). Browsers decode the entities.
+         Beyond upstream (opt-in, `params.a11y.allow_zoom`): drop
+         `user-scalable=no`, which blocks pinch-zoom (WCAG 1.4.4, D-24). */}}
+  {{- if site.Params.a11y.allow_zoom }}
+  <meta
+    name="viewport"
+    content="width=device-width,&#32;initial-scale=1,&#32;shrink-to-fit=no,&#32;viewport-fit=cover"
+  >
+  {{- else }}
+  <meta
+    name="viewport"
+    content="width=device-width,&#32;user-scalable=no&#32;initial-scale=1,&#32;shrink-to-fit=no,&#32;viewport-fit=cover"
+  >
+  {{- end }}
+
+  {{- /* The LCP image and the body font are discovered first, before the two
+         blocking stylesheets and the bootstrap script. Gate 4 ignores
+         `link[rel=preload]` (D-22), so the order is free. */}}
+  {{- /* Load the image that will be the LCP element before the lazy loader
+         reaches it, and start the body font while the blocking CSS is still in
+         flight. Both are appended last so the DOM order is untouched. */ -}}
+  {{- with partial "lcp-image.html" . }}
+  {{- $sizes := "(min-width: 1200px) 960px, (min-width: 768px) 90vw, 100vw" -}}
+  {{- if ne $.Kind "page" -}}
+    {{- $sizes = "(min-width: 768px) 40vw, 100vw" -}}
+  {{- end -}}
+  {{- partial "cover-preload.html" (dict "page" .page "src" .src "sizes" $sizes) }}
+  {{- end }}
+  {{- if .Site.Params.assets.self_host.enabled }}
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ "assets/lib/fonts/Lato/Lato-Regular.woff2" | relURL }}" fetchpriority="high">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ "assets/lib/fonts/Source_Sans_Pro/SourceSansPro-Regular.woff2" | relURL }}">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ "assets/lib/fonts/Source_Sans_Pro/SourceSansPro-SemiBold.woff2" | relURL }}">
+  {{- /* Beyond upstream (opt-in, `params.performance.title_font_preload =
+         "desktop"`): the Black weight is only used by the site title in the
+         sidebar, which is off-canvas below 850px. On phones its preload
+         competed with the LCP image for a font nobody sees on load; with
+         `media` it is preloaded only where the sidebar shows. */}}
+  {{- if eq site.Params.performance.title_font_preload "desktop" }}
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ "assets/lib/fonts/Source_Sans_Pro/SourceSansPro-Black.woff2" | relURL }}" media="(min-width: 850px)">
+  {{- else }}
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="{{ "assets/lib/fonts/Source_Sans_Pro/SourceSansPro-Black.woff2" | relURL }}">
+  {{- end }}
+  {{- end }}
+
+  {{- /* `.visually-hidden` (Bootstrap's rule) for the listing h1 that home.html
+         adds (D-28). The purged Bootstrap shipped with the theme does not
+         include it, because upstream never uses the class, so without this the
+         "hidden" h1 rendered as a visible title above the cards and broke the
+         visual gate (G5) on every home page. */}}
+  <style>.visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}</style>
+  {{- /* Beyond upstream (opt-in, `params.performance.content_visibility`):
+         long articles (SVG diagrams, code, tables) on one vCPU with
+         Lighthouse's 4x CPU throttling spend the first paint laying out the
+         whole document; deferring blocks below the fold helps. It is opt-in
+         because the browser paints those blocks in their own layers, which
+         changes text antialiasing and, through `contain-intrinsic-size`, the
+         height of images: the page is no longer pixel-identical to upstream
+         (G5). */}}
+  {{- if site.Params.performance.content_visibility }}
+  <style>main .content > *:nth-child(n+4){content-visibility:auto;contain-intrinsic-size:auto 320px}</style>
+  {{- end }}
+  {{- /* Beyond upstream (opt-in, `params.layout.anchor_no_wrap`, D-29): on
+         hover devices upstream hides the heading anchor with
+         `visibility:hidden`, which still takes up space. When a heading fills
+         its last line, the invisible anchor wraps onto a line of its own and
+         leaves an empty gap under the heading. Taking it out of the flow keeps
+         it at the end of the text (its static position) without ever
+         wrapping. Touch devices are untouched: there the anchor is always
+         visible, as upstream. */}}
+  {{- if site.Params.layout.anchor_no_wrap }}
+  <style>@media (hover:hover){h2>a.anchor,h3>a.anchor,h4>a.anchor,h5>a.anchor{position:absolute}}</style>
+  {{- end }}
+  {{- /* Beyond upstream (opt-in, `params.search.backend = "remote"`): panel
+         box and instant-result styles, inlined (under 2 KB). */}}
+  {{- if eq site.Params.search.backend "remote" }}
+    {{- with resources.Get "chirpy-hugo/search-remote.css" | minify }}
+  <style>{{ .Content | safeCSS }}</style>
+    {{- end }}
+  {{- end }}
+  {{- /* Beyond upstream (opt-in): post actions (D-30) and print (D-31). */}}
+  {{- partial "post-tools.html" . }}
+  <!-- Setup Open Graph image -->
+  {{ partial "seo.html" . }}
+
+  {{- with .Site.Params.social.fediverse_handle }}
+  <!-- Fediverse handle/creator -->
+  <meta name="fediverse:creator" content="{{ . }}">
+  {{- end }}
+
+  {{- $titleText := partial "site-title.html" . -}}
+  {{- if ne $kind "home" -}}
+    {{- $titleText = partial "seo/page-title.html" . -}}
+    {{- /* Beyond upstream (opt-in, `params.seo.title_suffix`): the gem always
+           appends " | <site title>". A descriptive post title can spend those
+           characters better, so a site may turn the suffix off. Default true
+           keeps the rendered HTML byte-identical to the Jekyll original. */ -}}
+    {{- if ne site.Params.seo.title_suffix false -}}
+      {{- $titleText = printf "%s | %s" $titleText .Site.Title -}}
+    {{- end -}}
+  {{- end }}
+  <title>{{ $titleText }}</title>
+
+  {{- /* Beyond upstream: translations and feed discovery. Silent unless the
+         site actually has them, so a monolingual site is byte-identical. */}}
+  {{- if .IsTranslated }}
+    {{- range .AllTranslations }}
+  <link rel="alternate" hreflang="{{ or .Language.Locale .Language.Lang }}" href="{{ .Permalink }}" />
+    {{- end }}
+    {{- with where .AllTranslations "Language.Lang" (index hugo.Sites 0).Language.Lang }}
+      {{- with index . 0 }}
+  <link rel="alternate" hreflang="x-default" href="{{ .Permalink }}" />
+      {{- end }}
+    {{- end }}
+  {{- end }}
+  {{- if .Site.Params.seo.feed_discovery }}
+  <link rel="alternate" type="application/atom+xml" href="{{ "feed.xml" | absURL }}" title="{{ .Site.Title }}" />
+  {{- end }}
+  {{- if .Site.Params.feeds.discovery }}
+    {{- partial "feeds/discovery.html" . }}
+  {{- end }}
+
+  {{ partialCached "favicons.html" . }}
+
+  <!-- Resource Hints -->
+  {{- if not .Site.Params.assets.self_host.enabled }}
+    {{- $hints := $origin.resource_hints -}}
+    {{- range $hint := $hints }}
+      {{- range $link := $hint.links }}
+  <link rel="{{ $link.rel }}" href="{{ $hint.url }}" {{ delimit ($link.opts | default slice) " " | safeHTMLAttr }}>
+      {{- end }}
+    {{- end }}
+  {{- end }}
+
+  <!-- Bootstrap -->
+  {{- if ne hugo.Environment "production" }}
+  <link rel="stylesheet" href="{{ $origin.bootstrap.css }}">
+  {{- end }}
+
+  <!-- Theme style -->
+  {{- /* Precompiled with dart-sass and committed (D-13): Hugo cannot inject
+         `@use ... with` for a theme, and not every Hugo build ships Dart Sass. */ -}}
+  {{- $theme := .Site.Params.theme_mode | default "" -}}
+  {{- $file := "assets/css/jekyll-theme-chirpy.css" -}}
+  {{- if eq $theme "light" }}{{ $file = "assets/css/jekyll-theme-chirpy-light.css" }}
+  {{- else if eq $theme "dark" }}{{ $file = "assets/css/jekyll-theme-chirpy-dark.css" }}{{ end }}
+  {{- /* Critical stylesheet, inlined. It was the last render-blocking
+         request (108 KB, 16 KB brotli) and its round trip delayed the first
+         paint, and with it the LCP. CSS caching across pages is traded for
+         ~150-300 ms on the first visit. */ -}}
+  {{- with readFile (printf "static/%s" $file) }}
+  <style>{{ . | safeCSS }}</style>
+  {{- else }}
+  <link rel="stylesheet" href="{{ $file | relURL }}">
+  {{- end }}
+
+  <!-- Web Font -->
+  <link rel="stylesheet" href="{{ partial "lib-url.html" $origin.webfonts }}">
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="{{ partial "lib-url.html" $origin.fontawesome.css }}" media="print" onload="this.media='all'">
+
+  <!-- 3rd-party Dependencies -->
+  {{- if and .Site.Params.toc .Params.toc }}
+  <link rel="stylesheet" href="{{ partial "lib-url.html" $origin.toc.css }}" media="print" onload="this.media='all'">
+  {{- end }}
+
+  {{- if in (slice "post" "page" "home") $kind }}
+  <link rel="stylesheet" href="{{ partial "lib-url.html" (index $origin "lazy-polyfill").css }}" media="print" onload="this.media='all'">
+  {{- end }}
+
+  {{- if and (in (slice "page" "post") $kind) (not site.Params.performance.lazy_lightbox) }}
+  <!-- Image Popup -->
+  <link rel="stylesheet" href="{{ partial "lib-url.html" $origin.glightbox.css }}" media="print" onload="this.media='all'">
+  {{- end }}
+
+  <!-- Scripts -->
+  <script src="{{ "assets/js/dist/theme.min.js" | relURL }}"></script>
+
+  {{ partial "js-selector.html" . }}
+
+  {{- if eq hugo.Environment "production" }}
+    {{- if .Site.Params.pwa.enabled }}
+  <!-- PWA -->
+  {{- /* `baseurl` is not a parameter: it is the path of the site (empty at the
+         root, `/blog` under a subdirectory), which is what upstream reads from
+         `site.baseurl`. */ -}}
+  {{- /* `app.min.js` treats any non-empty `register` value as true, including
+         the string "false". Send the parameter only when the cache is on, so a
+         site with the cache disabled does not register a worker at all. */ -}}
+  <script defer src="{{ "app.min.js" | relURL }}?baseurl={{ relURL "" | strings.TrimSuffix "/" }}&register={{ if (.Site.Params.pwa.cache.enabled | default false) }}true{{ end }}"></script>
+    {{- end }}
+
+  <!-- Web Analytics -->
+    {{- $analytics := .Site.Params.analytics -}}
+    {{- range $platform := slice "google" "goatcounter" "umami" "matomo" "cloudflare" "fathom" }}
+      {{- with (index $analytics $platform).id }}
+        {{ partial (printf "analytics/%s.html" $platform) $ }}
+      {{- end }}
+    {{- end }}
+  {{- end }}
+
+  {{ partial "metadata-hook.html" . }}
+
+</head>

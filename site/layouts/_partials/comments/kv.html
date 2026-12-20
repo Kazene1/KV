@@ -1,0 +1,44 @@
+{{- /*
+  Self-hosted comment board.
+
+  Chirpy reads `params.comments.provider` and calls `comments/<provider>.html`.
+  The KV backend generates that parameter with the value "kv", so this partial
+  is the only integration point between the static site and the API:
+  `/api/comments` is reverse-proxied to the FastAPI app by Caddy.
+*/ -}}
+{{- $post := .File.ContentBaseName -}}
+<section id="kv-comments" class="kv-comments" data-post="{{ $post }}">
+  <link rel="stylesheet" href="{{ "assets/kv/comments.css" | relURL }}">
+  <h2 class="kv-comments__title">评论</h2>
+
+  <div class="kv-comments__list" data-role="list" aria-live="polite">
+    <p class="kv-comments__empty" data-role="loading">评论加载中…</p>
+  </div>
+  <button class="kv-comments__more" type="button" data-role="more" hidden>加载更多</button>
+
+  <form class="kv-comments__form" data-role="form" novalidate>
+    <p class="kv-comments__hint">评论会在站长审核后显示，请勿填写敏感信息。</p>
+    <div class="kv-comments__row">
+      <label class="kv-comments__field">
+        <span>昵称</span>
+        <input name="author" maxlength="40" required autocomplete="nickname">
+      </label>
+      <label class="kv-comments__field">
+        <span>邮箱（可选，不会公开）</span>
+        <input name="email" type="email" maxlength="120" autocomplete="email">
+      </label>
+    </div>
+    <label class="kv-comments__field">
+      <span>内容</span>
+      <textarea name="body" rows="4" maxlength="2000" required></textarea>
+    </label>
+    <div class="kv-comments__hp" aria-hidden="true">
+      <label>网址<input name="website" tabindex="-1" autocomplete="off"></label>
+    </div>
+    <div class="kv-comments__actions">
+      <button type="submit">提交评论</button>
+      <p class="kv-comments__status" data-role="status" role="status"></p>
+    </div>
+  </form>
+</section>
+<script src="{{ "assets/kv/comments.js" | relURL }}" defer></script>

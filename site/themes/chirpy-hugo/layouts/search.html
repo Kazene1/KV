@@ -1,0 +1,37 @@
+{{- /* Beyond upstream (opt-in, B32): the results page of the remote search
+       backend, as a page of the site. A page with `layout: search` (for
+       example content/search.md) renders here inside baseof, so the sidebar,
+       topbar and panel stay; search-remote.js fills it from
+       params.search.remote.api. The markup has its own classes (search-page,
+       search-hit, search-ledger…) with a neutral look in search-remote.css,
+       so a site can restyle the page from its own CSS without touching the
+       rest of the theme. Without JavaScript the form still submits, and the
+       note says why the list is empty. */ -}}
+{{- define "main" }}
+{{- $cfg := site.Params.search.remote -}}
+{{- $labels := $cfg.labels | default dict -}}
+{{- $placeholder := $labels.placeholder | default (printf "%s..." (strings.FirstUpper (T "search.hint"))) -}}
+{{- $submit := $labels.submit | default (strings.FirstUpper (T "search.hint")) -}}
+<article class="px-1 search-page" id="search-page" data-state="home"
+  data-examples="{{ delimit ($cfg.examples | default slice) "|" }}">
+  <header class="search-page-head">
+    {{- with $labels.tagline }}<p class="search-page-tagline">{{ . }}</p>{{ end }}
+    <h1 class="dynamic-title search-page-title">{{ partial "display-title.html" . }}</h1>
+    {{- with $labels.lede }}<p class="search-page-lede">{{ . }}</p>{{ end }}
+  </header>
+  <form class="search-page-form" action="{{ .RelPermalink }}" method="get" role="search">
+    <span class="search-page-prompt" aria-hidden="true">›</span>
+    <input type="search" name="q" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"
+      aria-label="{{ partial "display-title.html" . }}" placeholder="{{ $placeholder }}">
+    <button type="submit" aria-label="{{ $submit }}" title="{{ $submit }}"><i class="fas fa-search" aria-hidden="true"></i></button>
+  </form>
+  <div id="search-page-status" class="search-page-status" aria-live="polite"></div>
+  <nav id="search-page-filters" class="search-page-filters" aria-label="{{ $labels.filters | default "Filters" }}" hidden></nav>
+  <ol id="search-page-results" class="search-hits"></ol>
+  <div id="search-page-pager" class="search-page-pager"></div>
+  <div id="search-page-intro" class="content search-page-intro">
+    {{ .Content }}
+  </div>
+  <noscript><p class="search-page-noscript">{{ $labels.noscript | default "The results need JavaScript." }}</p></noscript>
+</article>
+{{- end }}

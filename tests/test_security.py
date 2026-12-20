@@ -1,0 +1,64 @@
+"""主机隔离、封禁、请求体上限、路径穿越。"""
+
+from __future__ import annotations
+
+from conftest import ADMIN_HOST, BLOG_HOST
+
+
+def test_admin_api_hidden_on_blog_host(admin_client):
+    response = admin_client.get("/api/admin/me", headers={"Host": BLOG_HOST})
+    assert response.status_code == 404
+
+
+def test_public_api_available_on_blog_host(admin_client):
+    response = admin_client.get("/api/health", headers={"Host": BLOG_HOST})
+    assert response.status_code == 200
+
+
+def test_banned_ip_is_blocked(admin_client):
+    admin_client.post("/api/admin/bans", json={"cidr": "203.0.113.0/24", "reason": "test"})
+    response = admin_client.get("/api/health", headers={"X-Forwarded-For": "203.0.113.9"})
+    assert response.status_code == 403
+    assert "封禁" in response.text
+
+    bans = admin_client.get("/api/admin/bans").json()["items"]
+    admin_client.delete(f"/api/admin/bans/{bans[0]['id']}")
+    assert admin_client.get("/api/health", headers={"X-Forwarded-For": "203.0.113.9"}).status_code == 200
+
+
+def test_invalid_ban_is_rejected(admin_client):
+    assert admin_client.post("/api/admin/bans", json={"cidr": "not-an-ip"}).status_code == 400
+
+
+def test_body_limit(admin_client):
+    response = admin_client.post(
+        "/api/admin/posts",
+        content=b"{}",
+        headers={"Content-Length": str(64 * 1024 * 1024), "Content-Type": "application/json"},
+    )
+    assert response.status_code == 413
+
+
+def test_unknown_route_404(admin_client):
+    assert admin_client.get("/api/nope").status_code == 404
+
+
+def test_admin_host_mismatch_on_public_path_is_fine(admin_client):
+    # 后台域名下访问公开接口是允许的（评论组件、打点都在同域）。
+    assert admin_client.get("/api/health", headers={"Host": ADMIN_HOST}).status_code == 200
+
+
+def test_visit_beacon_and_dashboard(admin_client):
+    post = admin_client.post(
+        "/api/admin/posts", json={"title": "Visited", "content": "x", "status": "published"}
+    ).json()
+    response = admin_client.post("/api/visit", json={"path": f"/posts/{post['slug']}/"})
+    assert response.status_code == 204
+
+    dashboard = admin_client.get("/api/admin/dashboard").json()
+    assert dashboard["visits"]["today"] >= 1
+    assert any(path["path"].startswith("/posts/") for path in dashboard["visits"]["top_paths"])
+
+    visits = admin_client.get("/api/admin/visits").json()
+    assert visits["total"] >= 1
+    assert visits["items"][0]["ip_mask"].count("*") == 2

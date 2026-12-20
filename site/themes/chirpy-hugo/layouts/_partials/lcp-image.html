@@ -1,0 +1,32 @@
+{{- /* LCP image candidate: the page cover or, on the home page, the cover of
+       the first card. Returns a dict {page, src}, or "" when there is none.
+
+       The `<link rel=preload>` is emitted by cover-preload.html, which needs
+       the page (to resolve the bundle resource) and the src. */ -}}
+{{- $page := . -}}
+{{- $out := "" -}}
+{{- with .Params.image -}}
+  {{- with (partial "image-data.html" .).src -}}
+    {{- $out = dict "page" $page "src" . -}}
+  {{- end -}}
+{{- end -}}
+{{- if and (not $out) (eq .Kind "home") -}}
+  {{- $all := where .Site.RegularPages "Type" "posts" -}}
+  {{- $pinned := sort (uniq (append (where $all "Params.pin" true) (where $all "Params.pin" "true"))) "Date" "desc" -}}
+  {{- $candidate := "" -}}
+  {{- with $pinned -}}
+    {{- $candidate = index . 0 -}}
+  {{- else -}}
+    {{- range $all -}}
+      {{- if and (not $candidate) (not .Params.hidden) -}}{{ $candidate = . }}{{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- with $candidate -}}
+    {{- with .Params.image -}}
+      {{- with (partial "image-data.html" .).src -}}
+        {{- $out = dict "page" $candidate "src" . -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

@@ -1,0 +1,58 @@
+{{- /* Beyond upstream (opt-in, `params.performance.lazy_lightbox`): GLightbox
+       (~15 KB of JS and ~3 KB of CSS) is loaded on the first click on an
+       image instead of with every post.
+
+       post.min.js calls `GLightbox({ selector })` as soon as it runs, so this
+       stub has to exist first: it is an inline script placed before the
+       deferred page bundle. It records each selector it is given and returns
+       an object with no-op methods. On the first click on a matching link it
+       loads the real library (which replaces window.GLightbox), creates one
+       real instance per recorded selector, exactly the instances upstream
+       would have created by then, and opens the clicked image. From then on
+       the real instances handle every click. If the library cannot load, the
+       link opens the image as a normal link.
+
+       Context: dict "css" (stylesheet URL) "js" (script URL). */ -}}
+<script>
+(() => {
+  const css = {{ .css }};
+  const js = {{ .js }};
+  const selectors = [];
+  let loading = null;
+  const load = () => loading || (loading = new Promise((resolve, reject) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = css;
+    document.head.append(link);
+    const script = document.createElement('script');
+    script.src = js;
+    script.onload = resolve;
+    script.onerror = reject;
+    document.head.append(script);
+  }));
+  const onClick = (event) => {
+    const a = event.target instanceof Element ? event.target.closest('a') : null;
+    if (!a) return;
+    const selector = selectors.find((s) => a.matches(s));
+    if (!selector) return;
+    event.preventDefault();
+    event.stopPropagation();
+    document.removeEventListener('click', onClick, true);
+    load().then(() => {
+      let clicked = null;
+      for (const s of selectors) {
+        const box = window.GLightbox({ selector: s });
+        if (s === selector) clicked = box;
+      }
+      const items = [...document.querySelectorAll(selector)];
+      clicked.openAt(Math.max(0, items.indexOf(a)));
+    }).catch(() => { window.location.href = a.href; });
+  };
+  window.GLightbox = (options) => {
+    const selector = (options && options.selector) || '.glightbox';
+    if (!selectors.includes(selector)) selectors.push(selector);
+    if (selectors.length === 1) document.addEventListener('click', onClick, true);
+    return { open() {}, openAt() {}, close() {}, destroy() {}, reload() {}, setElements() {} };
+  };
+})();
+</script>

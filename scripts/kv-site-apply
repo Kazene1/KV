@@ -1,0 +1,18 @@
+#!/bin/sh
+# 以 root 身份重新生成 /etc/caddy/Caddyfile 并 reload Caddy。
+#
+# 后台「站点设置」保存域名后通过 sudo 调用本脚本（见 /etc/sudoers.d/kv-site）。
+# 手动执行：sudo kv-site-apply
+set -eu
+
+KV_HOME="${KV_HOME:-/opt/kv}"
+PYTHON="${KV_HOME}/.venv/bin/python"
+
+if [ ! -x "$PYTHON" ]; then
+  echo "找不到 $PYTHON，请先运行安装脚本" >&2
+  exit 1
+fi
+
+export KV_HOME
+cd "${KV_HOME}/backend"
+exec "$PYTHON" -m app.deploy.caddy

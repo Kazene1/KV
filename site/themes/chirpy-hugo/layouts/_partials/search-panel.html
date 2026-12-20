@@ -1,0 +1,22 @@
+{{- /* Beyond upstream (opt-in, `params.search.backend = "remote"` with
+       `params.search.remote.panel = true`): a search box in the right panel,
+       between "Recently Updated" and "Trending Tags". It is a plain GET form
+       to the search page, so it works without JavaScript; search-remote.js
+       adds instant results under it. The panel only shows on wide screens,
+       where the theme then hides the topbar box (search-remote.css). */ -}}
+{{- $cfg := site.Params.search.remote -}}
+{{- $page := $cfg.page | default "/search/" -}}
+{{- $labels := $cfg.labels | default dict -}}
+{{- $heading := $labels.heading | default (strings.FirstUpper (T "search.hint")) -}}
+{{- $placeholder := $labels.placeholder | default (printf "%s..." (strings.FirstUpper (T "search.hint"))) }}
+<section id="panel-search" aria-labelledby="panel-search-heading">
+  <h2 class="panel-heading" id="panel-search-heading">{{ $heading }}</h2>
+  <form class="panel-search-form" action="{{ $page | relURL }}" method="get" role="search">
+    <i class="fas fa-search fa-fw" aria-hidden="true"></i>
+    <input class="form-control" type="search" name="q" maxlength="200" autocomplete="off" enterkeyhint="search"
+      aria-label="{{ $heading }}" placeholder="{{ $placeholder }}"
+      role="combobox" aria-expanded="false" aria-controls="panel-search-results" aria-autocomplete="list">
+    <input type="hidden" name="from" value="blog">
+  </form>
+  <div id="panel-search-results" class="panel-search-results" hidden></div>
+</section>

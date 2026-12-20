@@ -1,0 +1,26 @@
+{{- /* Ports _includes/jsdelivr-combine.html: merges every jsDelivr URL into a
+       single `combine/` request, in order. No SRI upstream, none here.
+       Liquid's `split` drops empty strings ("" -> []); Hugo's keeps them
+       ("" -> [""]). Without the guard an empty list (remote search on the
+       categories/tags indexes) rendered <script src="/">. */ -}}
+{{- $domain := "https://cdn.jsdelivr.net/" -}}
+{{- $combined := "" -}}
+{{- range split .urls "," -}}
+  {{- $url := . -}}
+  {{- if not $url -}}
+  {{- else if strings.Contains $url $domain -}}
+    {{- $snippet := strings.TrimPrefix $domain $url -}}
+    {{- if $combined -}}
+      {{- $combined = printf "%s,%s" $combined $snippet -}}
+    {{- else -}}
+      {{- $combined = printf "%scombine/%s" $domain $snippet -}}
+    {{- end -}}
+  {{- else if strings.Contains $url "//" -}}
+    <script defer src="{{ $url }}"></script>
+  {{- else -}}
+    <script defer src="{{ partial "lib-url.html" $url }}"></script>
+  {{- end -}}
+{{- end -}}
+{{- with $combined }}
+<script defer src="{{ . }}"></script>
+{{- end }}

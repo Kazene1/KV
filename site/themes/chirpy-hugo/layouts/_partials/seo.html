@@ -1,0 +1,344 @@
+{{- /* Reproduces the `jekyll-seo-tag` 2.9.1 output that Chirpy emits (D-06).
+       Every branch the gem can take is ported; the pieces that depend on a
+       Jekyll-only concept (the paginator) are derived from the Hugo equivalent
+       and documented in docs/SEO.md. Anything else is a bug to be measured by
+       G4, not silently ignored. */ -}}
+{{- $kind := partial "page-kind.html" . -}}
+{{- $site := .Site -}}
+{{- $author := partial "seo/author.html" . -}}
+{{- $image := partial "seo/image.html" . -}}
+{{- $desc := partial "seo/description.html" . -}}
+
+{{- /* page_title: the title, plus `title_category` when it adds information. */ -}}
+{{- $title := cond (eq $kind "home") (partial "site-title.html" .) (partial "seo/page-title.html" .) -}}
+{{- $titleCategory := "" -}}
+{{- with .Params.title_category -}}
+  {{- $titleCategory = printf "%v" . -}}
+  {{- if ne $titleCategory $title -}}
+    {{- $title = printf "%s | %s" $title $titleCategory -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* og:locale: page locale, site locale, page lang, site lang, en_US. */ -}}
+{{- $locale := "" -}}
+{{- with .Params.locale -}}
+  {{- $locale = printf "%v" . -}}
+{{- else -}}
+  {{- with $site.Language.Locale -}}
+    {{- $locale = . -}}
+  {{- else -}}
+    {{- with .Params.lang -}}
+      {{- $locale = printf "%v" . -}}
+    {{- else -}}
+      {{- $locale = $site.Language.Lang -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $locale = strings.Replace $locale "-" "_" -}}
+
+{{- /* Dates. Jekyll uses `date`, `last_modified_at` and the seo override. */ -}}
+{{- $hasDate := and (not .Date.IsZero) (not (in (slice "home" "term") .Kind)) -}}
+{{- $published := .Date -}}
+{{- $modified := .Date -}}
+{{- /* Jekyll's `posts-lastmod-hook.rb` writes `last_modified_at`; Hugo writes
+       `.Lastmod` from `lastmod` or, with `enableGitInfo`, from git. Both are
+       accepted, and the SEO date, the page label, the sitemap, the feed and the
+       sidebar read the same value. */ -}}
+{{- with .Params.seo.date_modified -}}
+  {{- $modified = time.AsTime . -}}
+{{- else -}}
+  {{- with .Params.last_modified_at -}}
+    {{- $modified = time.AsTime . -}}
+  {{- else -}}
+    {{- if not .Lastmod.IsZero }}{{ $modified = .Lastmod }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- $iso := "2006-01-02T15:04:05-07:00" -}}
+
+{{- /* Canonical: `canonical_url` wins; paginated home pages point at themselves. */ -}}
+{{- $canonical := .Permalink -}}
+{{- with .Params.canonical_url }}{{ $canonical = . }}{{ end -}}
+{{- if and (eq $kind "home") (not .Params.canonical_url) -}}
+  {{- with (.Paginate (partial "posts-visible.html" $)) -}}
+    {{- if gt .PageNumber 1 }}{{ $canonical = .URL | absURL }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* JSON-LD type and the page-level `seo` overrides. A paginated home page
+       is not the home page for jekyll-seo-tag: its URL is /pageN/. */ -}}
+{{- $seo := .Params.seo | default (dict) -}}
+{{- $pageNumber := 1 -}}
+{{- if eq $kind "home" -}}
+  {{- with (.Paginate (partial "posts-visible.html" $)) }}{{ $pageNumber = .PageNumber }}{{ end -}}
+{{- end -}}
+{{- $isHomeOrAbout := or (and (eq $kind "home") (eq $pageNumber 1)) (eq .RelPermalink "/about/") -}}
+{{- $type := "WebPage" -}}
+{{- if $seo.type -}}
+  {{- $type = printf "%v" $seo.type -}}
+{{- else if $isHomeOrAbout -}}
+  {{- $type = "WebSite" -}}
+{{- else if $hasDate -}}
+  {{- $type = "BlogPosting" -}}
+{{- end -}}
+{{- $authorName := $author.name -}}
+{{- $authorType := $author.type -}}
+{{- if not (in (slice "" "Person" "Organization") $authorType) -}}
+  {{- $authorName = "" -}}
+{{- end -}}
+{{- $links := slice -}}
+{{- with $seo.links }}{{ $links = . }}{{ else -}}
+  {{- if $isHomeOrAbout }}{{ with $site.Params.social.links }}{{ $links = . }}{{ end }}{{ end -}}
+{{- end -}}
+{{- $name := "" -}}
+{{- if $seo.name -}}
+  {{- $name = printf "%v" $seo.name -}}
+{{- else if $isHomeOrAbout -}}
+  {{- $name = or $site.Params.social.name $site.Title -}}
+{{- end -}}
+{{- $logo := "" -}}
+{{- with $site.Params.logo -}}
+  {{- if strings.Contains . "://" }}{{ $logo = . }}{{ else }}{{ $logo = . | absURL }}{{ end -}}
+{{- end -}}
+{{- /* Beyond upstream (opt-in): noindex for hidden posts and per-page opt-in. */ -}}
+{{- $noindex := eq (printf "%v" .Params.noindex) "true" -}}
+{{- if not $noindex -}}
+  {{- $hidden := eq (printf "%v" .Params.hidden) "true" -}}
+  {{- $noindex = and $site.Params.seo.noindex_hidden $hidden -}}
+{{- end -}}
+{{- /* Beyond upstream (opt-in, `params.seo.noindex_404`): the error page is
+       not content and must not be indexed under its own URL. */ -}}
+{{- if and (not $noindex) $site.Params.seo.noindex_404 (eq .Kind "404") -}}
+  {{- $noindex = true -}}
+{{- end -}}
+{{- $robots := slice -}}
+{{- if $noindex }}{{ $robots = $robots | append "noindex" "follow" }}{{ end -}}
+{{- with $site.Params.seo.max_image_preview -}}
+  {{- $robots = $robots | append (printf "max-image-preview:%v" .) -}}
+{{- end -}}
+{{- /* Beyond upstream (opt-in): image metadata, read from the asset when Hugo
+       can resolve it, otherwise from the extension. */ -}}
+{{- $ogWidth := $image.meta.width -}}
+{{- $ogHeight := $image.meta.height -}}
+{{- $ogType := "" -}}
+{{- if $site.Params.seo.image_metadata -}}
+  {{- $raw := printf "%v" ($image.meta.path | default ($image.meta.facebook | default ($image.meta.twitter | default ""))) -}}
+  {{- with resources.Get (strings.TrimPrefix "/" $raw) -}}
+    {{- $ogType = .MediaType.Type -}}
+    {{- if not $ogWidth }}{{ $ogWidth = .Width }}{{ end -}}
+    {{- if not $ogHeight }}{{ $ogHeight = .Height }}{{ end -}}
+  {{- end -}}
+  {{- if not $ogType -}}
+    {{- $ext := lower (path.Ext $raw) -}}
+    {{- $ogType = index (dict ".png" "image/png" ".jpg" "image/jpeg" ".jpeg" "image/jpeg" ".webp" "image/webp" ".gif" "image/gif" ".svg" "image/svg+xml" ".avif" "image/avif") $ext -}}
+  {{- end -}}
+{{- end -}}
+<!-- Begin Jekyll SEO tag v2.9.1 -->
+<meta name="generator" content="{{ printf "Hugo %s" hugo.Version }}" />
+{{- with $robots }}
+<meta name="robots" content="{{ delimit . ", " }}" />
+{{- end }}
+<meta property="og:title" content="{{ $title }}" />
+{{- with $author.name }}
+<meta name="author" content="{{ . }}" />
+{{- end }}
+<meta property="og:locale" content="{{ $locale }}" />
+{{- if .IsTranslated }}
+  {{- range .Translations }}
+    {{- $alt := printf "%v" (or .Language.Locale .Language.Lang) -}}
+    {{- $alt = replace $alt "-" "_" -}}
+    {{- if ne $alt $locale }}
+<meta property="og:locale:alternate" content="{{ $alt }}" />
+    {{- end }}
+  {{- end }}
+{{- end }}
+{{- with $desc }}
+<meta name="description" content="{{ . }}" />
+<meta name="twitter:description" property="og:description" content="{{ . }}" />
+{{- end }}
+<link rel="canonical" href="{{ $canonical }}" />
+<meta property="og:url" content="{{ $canonical }}" />
+<meta property="og:site_name" content="{{ $site.Title }}" />
+{{- with $image.path }}
+<meta property="og:image" content="{{ . }}" />
+  {{- with $ogHeight }}
+<meta property="og:image:height" content="{{ . }}" />
+  {{- end }}
+  {{- with $ogWidth }}
+<meta property="og:image:width" content="{{ . }}" />
+  {{- end }}
+  {{- with $ogType }}
+<meta property="og:image:type" content="{{ . }}" />
+  {{- end }}
+  {{- with $image.meta.alt }}
+<meta property="og:image:alt" content="{{ . }}" />
+  {{- end }}
+{{- end }}
+<meta property="og:type" content="{{ cond $hasDate "article" "website" }}" />
+{{- if $hasDate }}
+<meta property="article:published_time" content="{{ $published.Format $iso }}" />
+<meta property="article:modified_time" content="{{ $modified.Format $iso }}" />
+  {{- if $site.Params.seo.article_meta }}
+    {{- $cats := .Params.categories -}}
+    {{- if not (reflect.IsSlice $cats) }}{{ $cats = slice $cats }}{{ end -}}
+    {{- range first 1 $cats }}
+<meta property="article:section" content="{{ . }}" />
+    {{- end }}
+    {{- range .Params.tags }}
+<meta property="article:tag" content="{{ . }}" />
+    {{- end }}
+    {{- with $author.url }}
+<meta property="article:author" content="{{ . }}" />
+    {{- end }}
+  {{- end }}
+{{- end }}
+{{- if eq $kind "home" }}
+  {{- with (.Paginate (partial "posts-visible.html" $)).Next }}
+<link rel="next" href="{{ .URL | absURL }}" />
+  {{- end }}
+  {{- with (.Paginate (partial "posts-visible.html" $)).Prev }}
+<link rel="prev" href="{{ .URL | absURL }}" />
+  {{- end }}
+{{- end }}
+{{- $twitterCard := "summary" -}}
+{{- with .Params.twitter.card }}{{ $twitterCard = printf "%v" . }}{{ end -}}
+{{- if not .Params.twitter.card -}}
+  {{- with $site.Params.twitter_card }}{{ $twitterCard = printf "%v" . }}{{ end -}}
+{{- end -}}
+{{- with $image.path }}
+  {{- if not (or $.Params.twitter.card $site.Params.twitter_card) }}{{ $twitterCard = "summary_large_image" }}{{ end }}
+<meta name="twitter:card" content="{{ $twitterCard }}" />
+<meta name="twitter:image" content="{{ . }}" />
+  {{- with $image.meta.alt }}
+<meta name="twitter:image:alt" content="{{ . }}" />
+  {{- end }}
+{{- else }}
+  {{- $socialImage := "" -}}
+  {{- with $site.Params.social_preview_image -}}
+    {{- $socialImage = partial "media-url.html" (dict "src" . "absolute" true) -}}
+  {{- end -}}
+  {{- with $socialImage }}
+<meta property="og:image" content="{{ . }}" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta property="twitter:image" content="{{ . }}" />
+  {{- else }}
+<meta name="twitter:card" content="{{ $twitterCard }}" />
+  {{- end }}
+{{- end }}
+<meta name="twitter:title" content="{{ $title }}" />
+{{- with $site.Params.twitter_username }}
+<meta name="twitter:site" content="@{{ strings.TrimPrefix "@" . }}" />
+  {{- with $author.twitter }}
+<meta name="twitter:creator" content="@{{ . }}" />
+  {{- end }}
+{{- end }}
+{{- with $site.Params.facebook.admins }}
+<meta property="fb:admins" content="{{ . }}" />
+{{- end }}
+{{- with $site.Params.facebook.publisher }}
+<meta property="article:publisher" content="{{ . }}" />
+{{- end }}
+{{- with $site.Params.facebook.app_id }}
+<meta property="fb:app_id" content="{{ . }}" />
+{{- end }}
+{{- $verification := $site.Params.webmaster_verifications | default dict -}}
+{{- $verified := false -}}
+{{- range $key, $value := $verification }}{{ if $value }}{{ $verified = true }}{{ end }}{{ end -}}
+{{- if $verified }}
+  {{- with $verification.google }}
+<meta name="google-site-verification" content="{{ . }}" />
+  {{- end }}
+  {{- with $verification.bing }}
+<meta name="msvalidate.01" content="{{ . }}" />
+  {{- end }}
+  {{- with $verification.alexa }}
+<meta name="alexaVerifyID" content="{{ . }}" />
+  {{- end }}
+  {{- with $verification.yandex }}
+<meta name="yandex-verification" content="{{ . }}" />
+  {{- end }}
+  {{- with $verification.baidu }}
+<meta name="baidu-site-verification" content="{{ . }}" />
+  {{- end }}
+  {{- with $verification.facebook }}
+<meta name="facebook-domain-verification" content="{{ . }}" />
+  {{- end }}
+{{- else }}
+  {{- with $site.Params.google_site_verification }}
+<meta name="google-site-verification" content="{{ . }}" />
+  {{- end }}
+{{- end }}
+{{- /* JSON-LD. Keys are emitted in jekyll-seo-tag's sorted order. */ -}}
+{{- $ld := slice (printf `"@context":%s` (partial "jsonify.html" "https://schema.org")) (printf `"@type":%s` (partial "jsonify.html" $type)) -}}
+{{- with $authorName -}}
+  {{- $authorObj := printf `{"@type":%s,"name":%s` (partial "jsonify.html" (or $authorType "Person")) (partial "jsonify.html" .) -}}
+  {{- with $author.url }}{{ $authorObj = printf `%s,"url":%s` $authorObj (partial "jsonify.html" .) }}{{ end -}}
+  {{- $authorObj = printf `%s}` $authorObj -}}
+  {{- $ld = $ld | append (printf `"author":%s` $authorObj) -}}
+{{- end -}}
+{{- if $hasDate -}}
+  {{- $ld = $ld | append (printf `"dateModified":%s` (partial "jsonify.html" ($modified.Format $iso))) -}}
+  {{- $ld = $ld | append (printf `"datePublished":%s` (partial "jsonify.html" ($published.Format $iso))) -}}
+{{- end -}}
+{{- with $desc }}{{ $ld = $ld | append (printf `"description":%s` (partial "jsonify.html" .)) }}{{ end -}}
+{{- $ld = $ld | append (printf `"headline":%s` (partial "jsonify.html" $title)) -}}
+{{- $ldImage := $image.path -}}
+{{- if and (not $ldImage) $site.Params.seo.image_fallback -}}
+  {{- with $site.Params.social_preview_image -}}
+    {{- $ldImage = partial "media-url.html" (dict "src" . "absolute" true) -}}
+  {{- end -}}
+{{- end -}}
+{{- with $ldImage -}}
+  {{- if or (eq $image.path "") (eq (len $image.meta) 1) -}}
+    {{- $ld = $ld | append (printf `"image":%s` (partial "jsonify.html" .)) -}}
+  {{- else -}}
+    {{- /* Beyond upstream (opt-in, `params.seo.image_object`): schema.org
+           types are case-sensitive and `ImageObject` has no `alt` or `lqip`
+           property. The opt-in emits `ImageObject`, maps `alt` to `caption`
+           and drops `lqip` (a base64 placeholder, not metadata). */ -}}
+    {{- $schema := $site.Params.seo.image_object -}}
+    {{- $img := slice -}}
+    {{- with $image.meta.alt }}{{ $img = $img | append (printf `%s:%s` (cond $schema `"caption"` `"alt"`) (partial "jsonify.html" .)) }}{{ end -}}
+    {{- if not $schema -}}
+      {{- with $image.meta.lqip }}{{ $img = $img | append (printf `"lqip":%s` (partial "jsonify.html" .)) }}{{ end -}}
+    {{- end -}}
+    {{- with $image.meta.width }}{{ $img = $img | append (printf `"width":%v` .) }}{{ end -}}
+    {{- with $image.meta.height }}{{ $img = $img | append (printf `"height":%v` .) }}{{ end -}}
+    {{- range $key, $value := $image.meta -}}
+      {{- if not (in (slice "path" "alt" "lqip" "width" "height") $key) -}}
+        {{- $img = $img | append (printf `%s:%s` (partial "jsonify.html" $key) (partial "jsonify.html" (printf "%v" $value))) -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $img = $img | append (printf `"url":%s` (partial "jsonify.html" .)) -}}
+    {{- $img = $img | append (cond $schema `"@type":"ImageObject"` `"@type":"imageObject"`) -}}
+    {{- $ld = $ld | append (printf `"image":{%s}` (delimit $img ",")) -}}
+  {{- end -}}
+{{- end -}}
+{{- if in (slice "BlogPosting" "CreativeWork") $type -}}
+  {{- $ld = $ld | append (printf `"mainEntityOfPage":{"@type":"WebPage","@id":%s}` (partial "jsonify.html" $canonical)) -}}
+{{- end -}}
+{{- with $name }}{{ $ld = $ld | append (printf `"name":%s` (partial "jsonify.html" .)) }}{{ end -}}
+{{- with $logo -}}
+  {{- $publisher := printf `{"@type":"Organization","logo":{"@type":"ImageObject","url":%s}` (partial "jsonify.html" .) -}}
+  {{- with $author.name }}{{ $publisher = printf `%s,"name":%s` $publisher (partial "jsonify.html" .) }}{{ end -}}
+  {{- /* Beyond upstream (opt-in, `params.seo.publisher_details`): the gem's
+         publisher is only a logo and a name, which validators such as Ahrefs
+         report as an incomplete Organization. The switch adds the site's
+         social profiles and its home URL, in the gem's sorted key order. */ -}}
+  {{- if $site.Params.seo.publisher_details -}}
+    {{- with $site.Params.social.links }}{{ $publisher = printf `%s,"sameAs":%s` $publisher (partial "jsonify.html" .) }}{{ end -}}
+    {{- $publisher = printf `%s,"url":%s` $publisher (partial "jsonify.html" $site.Home.Permalink) -}}
+  {{- end -}}
+  {{- $publisher = printf `%s}` $publisher -}}
+  {{- $ld = $ld | append (printf `"publisher":%s` $publisher) -}}
+{{- end -}}
+{{- with $links }}{{ $ld = $ld | append (printf `"sameAs":%s` (partial "jsonify.html" .)) }}{{ end -}}
+{{- $ld = $ld | append (printf `"url":%s` (partial "jsonify.html" $canonical)) -}}
+<script type="application/ld+json">{{ printf "{%s}" (delimit $ld ",") | safeJS }}</script>
+{{- if and $site.Params.seo.breadcrumbs (ne $kind "home") }}
+  {{- $items := slice -}}
+  {{- range $i, $item := (partial "seo/breadcrumbs.html" .) -}}
+    {{- $items = $items | append (printf `{"@type":"ListItem","position":%d,"name":%s,"item":%s}` (add $i 1) (partial "jsonify.html" $item.name) (partial "jsonify.html" $item.url)) -}}
+  {{- end }}
+<script type="application/ld+json">{{ printf `{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[%s]}` (delimit $items ",") | safeJS }}</script>
+{{- end }}
+<!-- End Jekyll SEO tag -->

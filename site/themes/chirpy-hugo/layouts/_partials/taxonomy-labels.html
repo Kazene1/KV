@@ -1,0 +1,18 @@
+{{- /* Ports the label lookup of upstream's tag and category pages. Returns a
+       dict {normalised key: original label}; the map itself is built in
+       taxonomy-labels-map.html.
+
+       Beyond upstream (opt-in, `params.cache_panel`): the map depends only on
+       the site and the taxonomy, not on the page, so it is built once per
+       language and taxonomy instead of on every call (928 calls on a 200-post
+       site, each one walking every page).
+
+       Context: dict "page" (any page) "taxonomy" ("tags" or "categories").
+       Returns a dict. */ -}}
+{{- $labels := dict -}}
+{{- if site.Params.cache_panel -}}
+  {{- $labels = partialCached "taxonomy-labels-map.html" . .page.Lang .taxonomy -}}
+{{- else -}}
+  {{- $labels = partial "taxonomy-labels-map.html" . -}}
+{{- end -}}
+{{- return $labels -}}
