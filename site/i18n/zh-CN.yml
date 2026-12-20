@@ -1,0 +1,8 @@
+theme:
+  switch_mode: "切换配色：浅色、深色或跟随系统"
+not_found:
+  title: "页面未找到"
+navigation:
+  sidebar: "侧栏"
+  topbar: "顶部导航"
+  breadcrumb: "面包屑导航"

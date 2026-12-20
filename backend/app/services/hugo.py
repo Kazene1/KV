@@ -170,6 +170,8 @@ def _render_config(settings_map: Dict[str, Any], pages: list[dict]) -> str:
     relative = not settings.config().blog_host
     lang = str(settings_map.get("lang") or "zh-CN")
     timezone = str(settings_map.get("timezone") or "Asia/Shanghai")
+    hugo_lang = "ja-JP" if lang == "ja" else lang
+    date_locale = f"/assets/kv/dayjs/{lang.lower()}.js" if lang != "en" else ""
     social_links = [item["url"] for item in settings_map.get("social_links") or [] if item.get("url")]
     comments_on = bool(settings_map.get("comments_enabled"))
     footer = str(settings_map.get("footer_text") or "")
@@ -179,7 +181,7 @@ def _render_config(settings_map: Dict[str, Any], pages: list[dict]) -> str:
         "# 本文件由 KV 后台生成（设置 → 保存并重新构建），请勿手工编辑。",
         f"baseURL: {_yaml_str(_base_url())}",
         f"title: {_yaml_str(settings_map.get('title') or '我的博客')}",
-        f"defaultContentLanguage: {_yaml_str(lang.split('-')[0])}",
+        f"defaultContentLanguage: {_yaml_str(hugo_lang.lower())}",
         f"locale: {_yaml_str(lang)}",
         f"timeZone: {_yaml_str(timezone)}",
         "enableRobotsTXT: true",
@@ -254,6 +256,8 @@ def _render_config(settings_map: Dict[str, Any], pages: list[dict]) -> str:
         f"  tagline: {_yaml_str(settings_map.get('subtitle') or '')}",
         '  theme_mode: ""',
         "  toc: true",
+        "  assets:",
+        f"    dayjs_locale: {_yaml_str(date_locale)}",
     ]
     lines.append(f"  avatar: {_yaml_str(_avatar_url())}")
     lines.append("  footer:")

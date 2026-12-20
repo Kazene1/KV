@@ -74,7 +74,11 @@ def _blog_block(cfg: settings.InstallConfig, public_dir: Path, separate_admin: b
     lines.append("\thandle {\n\t\tfile_server\n\t}")
     lines.append("\thandle_errors 404 {\n\t\trewrite * /404.html\n\t\tfile_server\n\t}")
     lines.append(SECURITY_HEADERS)
-    lines.append('\theader /assets/* Cache-Control "public, max-age=604800"')
+    lines.append("\t@staticAssets {\n\t\tpath /assets/*\n\t\tnot path /assets/js/data/*\n\t}")
+    lines.append('\theader @staticAssets Cache-Control "public, max-age=604800"')
+    lines.append("\t@mutableAssets path /assets/js/data/* /sw.min.js /app.min.js")
+    lines.append('\theader @mutableAssets Cache-Control "no-cache"')
+    lines.append('\theader /js/dist/* Cache-Control "public, max-age=604800, immutable"')
     if cfg.https and cfg.tls_mode != "off":
         lines.append('\theader Strict-Transport-Security "max-age=31536000; includeSubDomains"')
     lines.append("\tlog {\n\t\toutput stderr\n\t\tformat console\n\t}")

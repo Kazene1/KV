@@ -41,6 +41,9 @@
   {{- $localeURL := $dayjs.locale -}}
   {{- with site.Params.assets.dayjs_locale }}{{ $localeURL = . }}{{ end -}}
   {{- $urls = $urls | append (replace $localeURL ":LOCALE" $locale) -}}
+  {{- if and (eq $locale "zh") site.Params.assets.dayjs_locale -}}
+    {{- $urls = $urls | append "/assets/kv/dayjs/zh-alias.js" -}}
+  {{- end -}}
   {{- $urls = $urls | append $dayjs.relativeTime -}}
   {{- $urls = $urls | append $dayjs.localizedFormat -}}
 {{- end -}}
@@ -66,7 +69,7 @@
 {{- if and site.Params.performance.lazy_lightbox (in (slice "post" "page") $kind) }}
 {{ partial "lightbox-lazy.html" (dict "css" (partial "lib-url.html" $origin.glightbox.css) "js" (partial "lib-url.html" $origin.glightbox.js)) }}
 {{- end }}
-<script defer src="{{ printf "assets/js/dist/%s.min.js" $bundle | relURL }}"></script>
+<script defer src="{{ (resources.Get (printf "js/dist/%s.min.js" $bundle) | fingerprint).RelPermalink }}"></script>
 
 {{- if .Params.math }}
 <!-- MathJax -->

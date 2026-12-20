@@ -172,7 +172,7 @@
   {{- end }}
 
   <!-- Scripts -->
-  <script src="{{ "assets/js/dist/theme.min.js" | relURL }}"></script>
+  <script src="{{ (resources.Get "js/dist/theme.min.js" | fingerprint).RelPermalink }}"></script>
 
   {{ partial "js-selector.html" . }}
 
