@@ -121,7 +121,8 @@ function mount() {
 function domSnapshot() {
   const node = currentNode;
   if (!node) return 'dom: 没有挂载节点';
-  return `dom: connected=${node.isConnected} children=${node.childElementCount} html=${node.innerHTML.length}B`;
+  const html = node.innerHTML.replace(/\s+/g, " ");
+  return `dom: connected=${node.isConnected} children=${node.childElementCount} html=${html.length}B head="${html.slice(0, 180)}"`;
 }
 
 function context(params = [], overrides = {}) {
