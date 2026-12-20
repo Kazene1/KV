@@ -1,0 +1,65 @@
+{{- /* Ports _includes/topbar.html. */ -}}
+{{- $kind := partial "page-kind.html" . -}}
+{{- $tabKeys := slice "home" "about" "archives" "categories" "tags" -}}
+{{- $home := T "tabs.home" | default "Home" -}}
+{{- $segments := split (strings.TrimSuffix "/" (partial "content-path.html" .)) "/" -}}
+<header id="topbar-wrapper" class="flex-shrink-0" aria-label="Top Bar">
+  <div id="topbar" class="d-flex align-items-center justify-content-between px-lg-3 h-100">
+    <nav id="breadcrumb" aria-label="Breadcrumb">
+      {{- if or (eq (len $segments) 0) (eq $kind "home") }}
+        <!-- index page -->
+        <span>{{ strings.FirstUpper $home }}</span>
+      {{- else }}
+        {{- $total := len $segments -}}
+        {{- range $i, $item := $segments }}
+          {{- if eq $i 0 }}
+            <span>
+              <a href="{{ "" | relURL }}">{{ strings.FirstUpper $home }}</a>
+            </span>
+          {{- else if eq $i (sub $total 1) }}
+            {{- $label := partial "display-title.html" $ }}
+            <span>{{ $label }}</span>
+          {{- else if in (slice "category" "tag") $kind }}
+            <span>
+              <a href="{{ printf "%s/" $item | relURL }}">{{ T (printf "tabs.%s" $item) | default $.Title }}</a>
+            </span>
+          {{- end }}
+        {{- end }}
+      {{- end }}
+    </nav>
+
+    <button type="button" id="sidebar-trigger" class="btn btn-link" aria-label="Sidebar">
+      <i class="fas fa-bars fa-fw"></i>
+    </button>
+
+    <div id="topbar-title">
+      {{- if eq $kind "home" }}
+        {{- T "title" | default .Site.Title -}}
+      {{- else if in (slice "page" "search") $kind }}
+        {{- /* "search": the remote search page (B32) is a page too. */ -}}
+        {{- partial "display-title.html" . -}}
+      {{- else }}
+        {{- T (printf "layout.%s" $kind) | default (strings.FirstUpper $kind) -}}
+      {{- end }}
+    </div>
+
+    <button type="button" id="search-trigger" class="btn btn-link" aria-label="Search">
+      <i class="fas fa-search fa-fw"></i>
+    </button>
+
+    <search id="search" class="align-items-center ms-3 ms-lg-0">
+      <i class="fas fa-search fa-fw"></i>
+      <input
+        class="form-control"
+        id="search-input"
+        type="search"
+        aria-label="search"
+        autocomplete="off"
+        placeholder="{{ strings.FirstUpper (T "search.hint") }}..."
+      >
+    </search>
+    <button type="button" class="btn btn-link text-decoration-none" id="search-cancel">
+      {{- T "search.cancel" -}}
+    </button>
+  </div>
+</header>

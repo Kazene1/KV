@@ -1,0 +1,127 @@
+"""站点与域名：编辑访问地址、应用 Caddy 配置、手动重建 Hugo。"""
+
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Optional
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
+
+from ... import settings
+from ...deploy import caddy
+from ...services import hugo
+
+router = APIRouter(tags=["admin-site"])
+
+HOST_RE = re.compile(r"^(?=.{1,253}$)([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$")
+APPLY_CMD = os.environ.get("KV_SITE_APPLY_CMD", "/usr/local/bin/kv-site-apply")
+
+
+class SiteBody(BaseModel):
+    blog_host: Optional[str] = None
+    admin_host: Optional[str] = None
+    https: Optional[bool] = None
+    tls_mode: Optional[str] = None
+    email: Optional[str] = None
+
+
+def _clean_host(value: str, label: str) -> str:
+    host = (value or "").strip().lower().rstrip(".")
+    if host and not HOST_RE.match(host):
+        raise HTTPException(status_code=400, detail=f"{label}不是合法域名，例如 blog.example.com")
+    return host
+
+
+def _apply() -> dict:
+    """调用 root 助手重写 Caddyfile。没有 sudo 权限时返回可读的提示。"""
+    helper = Path(APPLY_CMD)
+    if not helper.exists():
+        return {"ok": False, "message": "尚未安装 kv-site-apply，请重新运行安装脚本"}
+    if shutil.which("sudo") is None:
+        return {"ok": False, "message": "服务器没有 sudo，请以 root 手动运行 kv-site-apply"}
+    try:
+        proc = subprocess.run(
+            ["sudo", "-n", str(helper)],
+            capture_output=True,
+            text=True,
+            timeout=90,
+            check=False,
+        )
+    except subprocess.SubprocessError as exc:
+        return {"ok": False, "message": f"执行失败：{exc}"}
+    message = (proc.stdout or proc.stderr or "").strip()[-800:]
+    return {"ok": proc.returncode == 0, "message": message or "已执行"}
+
+
+@router.get("/site")
+def get_site() -> dict:
+    cfg = settings.config()
+    return {
+        "blog_host": cfg.blog_host,
+        "admin_host": cfg.admin_host,
+        "app_port": cfg.app_port,
+        "https": cfg.https,
+        "tls_mode": cfg.tls_mode,
+        "email": cfg.email,
+        "blog_url": cfg.blog_url,
+        "admin_url": (f"{'https' if cfg.https else 'http'}://{cfg.admin_host}" if cfg.admin_host else ""),
+        "build": hugo.status(),
+        "public_dir": str(settings.SITE_PUBLIC_DIR),
+    }
+
+
+@router.get("/site/caddyfile")
+def preview_caddyfile() -> dict:
+    return {"text": caddy.render()}
+
+
+@router.put("/site")
+def update_site(body: SiteBody) -> dict:
+    changes = {}
+    if body.blog_host is not None:
+        changes["blog_host"] = _clean_host(body.blog_host, "博客域名")
+    if body.admin_host is not None:
+        changes["admin_host"] = _clean_host(body.admin_host, "后台域名")
+    if body.https is not None:
+        changes["https"] = bool(body.https)
+    if body.tls_mode is not None:
+        if body.tls_mode not in ("auto", "internal", "off"):
+            raise HTTPException(status_code=400, detail="TLS 模式只能是 auto / internal / off")
+        changes["tls_mode"] = body.tls_mode
+    if body.email is not None:
+        email = body.email.strip()
+        if email and "@" not in email:
+            raise HTTPException(status_code=400, detail="邮箱格式不正确")
+        changes["email"] = email[:120]
+
+    # 先校验再落盘：只写一半配置会让后台把自己锁在门外。
+    current = settings.config()
+    blog_host = changes.get("blog_host", current.blog_host)
+    admin_host = changes.get("admin_host", current.admin_host)
+    if admin_host and admin_host == blog_host:
+        raise HTTPException(status_code=400, detail="后台域名不能与博客域名相同")
+
+    settings.save_config(**changes)
+    applied = _apply()
+    hugo.build_async("site")
+    return {"config": get_site(), "apply": applied}
+
+
+@router.post("/site/apply")
+def apply_site() -> dict:
+    return _apply()
+
+
+@router.post("/site/build")
+def build_site() -> dict:
+    return hugo.build("manual", wait=True)
+
+
+@router.get("/site/build/status")
+def build_status() -> dict:
+    return hugo.status()

@@ -1,0 +1,46 @@
+{{- /* Rouge-compatible code block (D-02, G-02).
+       Chroma produces the token stream; this hook rebuilds Rouge's DOM and
+       prepends the code header that upstream generates in refactor-content. */ -}}
+{{- $lang := .Type | default "text" -}}
+{{- /* kramdown has no mermaid lexer: it emits a plain pre/code block, and the
+       Mermaid script looks for exactly that. */ -}}
+{{- if eq $lang "mermaid" -}}
+<pre><code class="language-mermaid">{{ .Inner }}
+</code></pre>
+{{- else -}}
+{{- $res := transform.HighlightCodeBlock . (dict "noClasses" false "lineNos" false) -}}
+{{- $inner := $res.Inner -}}
+{{- $inner = replace $inner `<span class="line"><span class="cl">` "" -}}
+{{- $inner = replace $inner `</span></span>` "" -}}
+{{- /* Rouge ends the block with a newline *inside* the last token span; a newline
+       after </span> would add an empty line to the <pre> and 22px to the page. */ -}}
+{{- if hasSuffix $inner "</span>" -}}
+  {{- $before := strings.TrimSuffix "</span>" $inner -}}
+  {{- if not (hasSuffix $before "\n") -}}
+    {{- $inner = printf "%s\n</span>" $before -}}
+  {{- end -}}
+{{- else if not (hasSuffix $inner "\n") -}}
+  {{- $inner = printf "%s\n" $inner -}}
+{{- end -}}
+{{- $code := strings.TrimSuffix "\n" (printf "%s" .Inner) -}}
+{{- $lines := cond (eq $code "") 0 (len (split $code "\n")) -}}
+{{- $nolineno := false -}}
+{{- /* Only the explicit attribute adds the class: the SCSS hides the gutter of
+       console/terminal/plaintext by language, not by class. */ -}}
+{{- /* `{.nolineno}` arrives as a CSS class, not as an attribute. */ -}}
+{{- if in (split (.Attributes.class | default "") " ") "nolineno" }}{{ $nolineno = true }}{{ end -}}
+{{- $file := .Attributes.file -}}
+{{- $label := $file -}}
+{{- $icon := "far fa-file-code fa-fw" -}}
+{{- if not $file -}}
+  {{- $label = partial "code-language.html" $lang -}}
+  {{- $icon = "fas fa-code fa-fw small" -}}
+{{- end -}}
+<div class="language-{{ $lang }}{{ if $nolineno }} nolineno{{ end }} highlighter-rouge"{{ with $file }} file="{{ . }}"{{ end }}>
+<div class="code-header">
+<span data-label-text="{{ $label }}"><i class="{{ $icon }}"></i></span>
+<button aria-label="copy" data-title-succeed="{{ T "post.button.copy_code.succeed" }}"><i class="far fa-clipboard"></i></button></div>
+<div class="highlight"><code><table class="rouge-table"><tbody><tr><td class="rouge-gutter gl"><pre class="lineno">{{ range $i := seq 1 $lines }}{{ $i }}
+{{ end }}</pre></td><td class="rouge-code"><pre>{{ $inner | safeHTML }}</pre></td></tr></tbody></table></code></div>
+</div>
+{{- end -}}

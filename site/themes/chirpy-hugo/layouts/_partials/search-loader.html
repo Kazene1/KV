@@ -1,0 +1,70 @@
+{{- /* Ports _includes/search-loader.html. SimpleJekyllSearch consumes the JSON
+       index; the template string must stay byte-identical. Go's html/template
+       re-encodes JS string literals (\/, \u003c, \"), so the comparator
+       normalises those sequences (tests/parity/ignore.yml). */ -}}
+{{- /* The result template is inlined literally: Go's html/template re-encodes
+       `<` inside an interpolated JS string, and the executed JS must stay
+       byte-identical to upstream. Only the JSON path and the i18n string are
+       interpolated, and neither contains `<`. */ -}}
+{{- /* The index weighs ~260 KB compressed and is parsed on the main thread.
+       It is not loaded until the reader opens the search: it used to load on
+       DOMContentLoaded on every page and competed with the LCP image. */ -}}
+{{- /* Beyond upstream (opt-in, `params.search.backend = "remote"`): the box
+       asks a search service (params.search.remote.api) instead of loading
+       search.json, and Enter opens its results page. */ -}}
+{{- if eq site.Params.search.backend "remote" -}}
+  {{- $cfg := site.Params.search.remote -}}
+  {{- $labels := $cfg.labels | default dict -}}
+  {{- with resources.Get "chirpy-hugo/search-remote.js" | js.Build (dict "minify" true "target" "es2020") | fingerprint }}
+<script id="search-remote" defer src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}"
+  data-api="{{ $cfg.api | default "/search/api" | relURL }}" data-page="{{ $cfg.page | default "/search/" | relURL }}"
+  data-limit="{{ $cfg.limit | default 8 }}" data-more="{{ $labels.more | default "See all results" }}"
+  data-none="{{ T "search.no_results" }}" data-labels="{{ $labels | jsonify }}" data-scroll="{{ $cfg.scroll | default "pages" }}"
+  data-topbar="{{ $cfg.topbar | default "box" }}"></script>
+  {{- end }}
+{{- else -}}
+<script>
+  (() => {
+    let started = false;
+    const start = () => {
+      if (started) return;
+      started = true;
+      SimpleJekyllSearch({
+        searchInput: document.getElementById('search-input'),
+        resultsContainer: document.getElementById('search-results'),
+        json: '{{ "assets/js/data/search.json" | relURL }}',
+        searchResultTemplate: ' <article class="px-1 px-sm-2 px-lg-4 px-xl-0"> <header> <h2><a href="{url}">{title}</a></h2> <div class="post-meta d-flex flex-column flex-sm-row text-muted mt-1 mb-1"> {categories} {tags} </div> </header> <p>{content}</p> </article>',
+        noResultsText: '<p class="mt-5">{{ T "search.no_results" }}</p>',
+        templateMiddleware: function(prop, value, template) {
+          if (prop === 'categories') {
+            if (value === '') {
+              return `${value}`;
+            } else {
+              return `<div class="me-sm-4"><i class="far fa-folder fa-fw"></i>${value}</div>`;
+            }
+          }
+
+          if (prop === 'tags') {
+            if (value === '') {
+              return `${value}`;
+            } else {
+              return `<div><i class="fa fa-tag fa-fw"></i>${value}</div>`;
+            }
+          }
+        }
+      });
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const once = { once: true, passive: true };
+      for (const id of ['search-input', 'search-trigger']) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        el.addEventListener('focus', start, once);
+        el.addEventListener('click', start, once);
+        el.addEventListener('keydown', start, once);
+      }
+    });
+  })();
+</script>
+{{- end -}}

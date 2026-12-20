@@ -1,0 +1,70 @@
+{{- /* Replacement for _includes/refactor-content.html (G-01).
+       The render hooks already emit the final markup for code, images,
+       headings and tables. What is left is the two transforms that have no
+       hook: inline-code classes (G-39) and task-list checkboxes (R3). */ -}}
+{{- $c := .Content -}}
+{{- /* R1: wrap every table so it can scroll. The Rouge table inside a highlighted
+       block is unwrapped again, exactly as upstream does. */ -}}
+{{- if strings.Contains $c "<table" -}}
+  {{- $c = replace $c "<table" `<div class="table-wrapper"><table` -}}
+  {{- $c = replace $c "</table>" `</table></div>` -}}
+  {{- $c = replace $c `<code><div class="table-wrapper">` `<code>` -}}
+  {{- $c = replace $c `</table></div></code>` `</table></code>` -}}
+{{- end -}}
+{{- /* Inline code: the SCSS styles `code.highlighter-rouge` (G-39).
+       The <code> of a highlighted block is protected first, because there is no
+       inline-code hook and a bare replace would hit it too. */ -}}
+{{- $c = replace $c `<div class="highlight"><code>` "\u0000HLCODE\u0000" -}}
+{{- $c = replaceRE `<code>` `<code class="language-plaintext highlighter-rouge">` $c -}}
+{{- $c = replace $c "\u0000HLCODE\u0000" `<div class="highlight"><code>` -}}
+{{- /* Task lists: kramdown and Goldmark forms (R3). */ -}}
+{{- $c = replaceRE `<input type="checkbox" class="task-list-item-checkbox" disabled="disabled" checked="checked" ?/?>` `<i class="fas fa-check-circle fa-fw checked"></i>` $c -}}
+{{- $c = replaceRE `<input type="checkbox" class="task-list-item-checkbox" disabled="disabled" ?/?>` `<i class="far fa-circle fa-fw"></i>` $c -}}
+{{- $c = replaceRE `<input type="checkbox" class="task-list-item-checkbox" disabled="" checked="">` `<i class="fas fa-check-circle fa-fw checked"></i>` $c -}}
+{{- $c = replaceRE `<input type="checkbox" class="task-list-item-checkbox" disabled="">` `<i class="far fa-circle fa-fw"></i>` $c -}}
+{{- /* Goldmark's own output carries no classes: `<li><input checked=""
+       disabled="" type="checkbox">`. Without this the forms above never
+       match, the list keeps its bullets and bare checkboxes, and every box is
+       an unlabelled form control (axe `label`, critical). Give the item and
+       the list the kramdown classes the SCSS targets, then swap the input
+       for the upstream icon. */ -}}
+{{- if strings.Contains $c `type="checkbox">` -}}
+  {{- $c = replaceRE `<li>(\s*)<input checked="" disabled="" type="checkbox">` `<li class="task-list-item">${1}<i class="fas fa-check-circle fa-fw checked"></i>` $c -}}
+  {{- $c = replaceRE `<li>(\s*)<input disabled="" type="checkbox">` `<li class="task-list-item">${1}<i class="far fa-circle fa-fw"></i>` $c -}}
+  {{- $c = replaceRE `<ul>(\s*)<li class="task-list-item">` `<ul class="task-list">${1}<li class="task-list-item">` $c -}}
+{{- end -}}
+{{- /* Footnotes (D-16): Goldmark wraps the list in an <hr>, names the backlink
+       differently and numbers the ids (`fn:1`), while kramdown uses the author's
+       label (`fn:ial`). The label cannot be recovered from the rendered HTML,
+       so it is read from the source in reference order — the order in which
+       Goldmark assigns the numbers. The NBSP before the backlink is kept,
+       because it decides line breaking. */ -}}
+{{- $c = replace $c `<div class="footnotes" role="doc-endnotes">
+<hr>
+<ol>` `<div class="footnotes" role="doc-endnotes">
+<ol>` -}}
+{{- $c = replace $c `class="footnote-backref"` `class="reversefootnote"` -}}
+{{- $c = replace $c `class="footnote-ref"` `class="footnote" rel="footnote"` -}}
+{{- $labels := slice -}}
+{{- range split (.RawContent | default "") "\n" -}}
+  {{- $line := . -}}
+  {{- if not (findRE `^\s{0,3}\[\^[^\]]+\]:` $line) -}}
+    {{- range findRE `\[\^[^\]\s:]+\]` $line -}}
+      {{- $label := replaceRE `^\[\^|\]$` "" . -}}
+      {{- if not (in $labels $label) -}}{{- $labels = $labels | append $label -}}{{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- range $i, $label := $labels -}}
+  {{- $n := add $i 1 -}}
+  {{- $c = replace $c (printf `id="fnref:%d"` $n) (printf `id="fnref:%s"` $label) -}}
+  {{- $c = replace $c (printf `href="#fnref:%d"` $n) (printf `href="#fnref:%s"` $label) -}}
+  {{- $c = replace $c (printf `id="fn:%d"` $n) (printf `id="fn:%s"` $label) -}}
+  {{- $c = replace $c (printf `href="#fn:%d"` $n) (printf `href="#fn:%s"` $label) -}}
+{{- end -}}
+{{- /* kramdown renders $$…$$ as \[…\] (D-17). The trailing space is not
+       decoration: kramdown leaves the block followed by whitespace, and without
+       it the formula and the next paragraph merge into one "word" for the
+       read-time count. */ -}}
+{{- $c = replaceRE `(?s)\$\$\s*(.+?)\s*\$\$` `\[$1\] ` $c -}}
+{{- $c | safeHTML -}}

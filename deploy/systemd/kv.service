@@ -1,0 +1,33 @@
+[Unit]
+Description=KV blog backend (FastAPI + Hugo build)
+Documentation=https://github.com/Kazene1/KV
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=kv
+Group=kv
+Environment=KV_HOME=@KV_HOME@
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+WorkingDirectory=@KV_HOME@/backend
+ExecStart=@KV_HOME@/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port @KV_PORT@ --workers 1 --proxy-headers --forwarded-allow-ips=127.0.0.1
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+
+# 权限收敛：只允许写安装目录，其余文件系统只读
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=@KV_HOME@
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

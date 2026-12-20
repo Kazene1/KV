@@ -1,0 +1,42 @@
+# 示例：install.sh / kv-site-apply 生成的结果长这样。
+# 真正的文件是 /etc/caddy/Caddyfile，由 backend/app/deploy/caddy.py 渲染，
+# 请勿手工编辑（下次改域名会被覆盖）。
+
+blog.example.com {
+	tls me@example.com
+	root * /opt/kv/site/public
+	encode zstd gzip
+	@api path /api/* /media/*
+	handle @api {
+		reverse_proxy 127.0.0.1:8080
+	}
+	handle {
+		try_files {path} {path}/ /404.html
+		file_server
+	}
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "SAMEORIGIN"
+		-Server
+	}
+	header /assets/* Cache-Control "public, max-age=604800"
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	log {
+		output file /var/log/caddy/kv-blog.log
+		format console
+	}
+}
+
+admin.example.com {
+	tls me@example.com
+	reverse_proxy 127.0.0.1:8080
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "SAMEORIGIN"
+		-Server
+	}
+	header Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+}

@@ -1,0 +1,60 @@
+{{- /*
+  Reproduce `jekyll-seo-tag`'s description:
+
+    1. `description` in the front matter;
+    2. `excerpt` in the front matter;
+    3. the generated excerpt of a post: its content up to the first blank line,
+       rendered and stripped of markup;
+    4. the site description.
+
+  The result is whitespace-normalised and cut to `seo_description_max_words`
+  words (100 by default), with an ellipsis when it was longer.
+
+  Returns: string.
+*/ -}}
+{{- $page := . -}}
+{{- $max := 100 -}}
+{{- with $page.Params.seo_description_max_words }}{{ $max = int . }}{{ end -}}
+
+{{- $text := "" -}}
+{{- if $page.Description -}}
+  {{- $text = $page.Description -}}
+{{- else if $page.Params.excerpt -}}
+  {{- $text = printf "%v" $page.Params.excerpt -}}
+{{- else if eq (partial "page-kind.html" $page) "post" -}}
+  {{- /* Jekyll's excerpt separator is the first blank line. */ -}}
+  {{- $first := index (split $page.RawContent "\n\n") 0 -}}
+  {{- /* Jekyll's `strip_html` removes tags without inserting spaces, then
+         `escape_once` keeps the entities; unescaping here lets the template
+         escape the attribute exactly once. Hugo's `plainify` would insert a
+         space where an inline tag was (`favicons/ .`). */ -}}
+  {{- $text = $first | $page.RenderString | replaceRE `<[^>]+>` "" | htmlUnescape -}}
+{{- else if eq $page.Kind "term" -}}
+  {{- /* Beyond upstream (opt-in, `params.seo.term_description`): every term
+         page would otherwise share the site description. `{term}` is the
+         term as the page displays it. */ -}}
+  {{- with site.Params.seo.term_description -}}
+    {{- $text = replace . "{term}" (partial "display-title.html" $page) -}}
+  {{- end -}}
+{{- end -}}
+{{- if not $text }}{{ $text = site.Params.description }}{{ end -}}
+
+{{- $text = $text | replaceRE `\s+` " " | strings.TrimSpace -}}
+{{- $words := split $text " " -}}
+{{- if gt (len $words) $max -}}
+  {{- $text = printf "%s…" (delimit (first $max $words) " ") -}}
+{{- end -}}
+
+{{- /* Beyond upstream: a hard character cap, for sites that prefer Google's
+       ~160-character snippet over the gem's 100-word excerpt. */ -}}
+{{- with site.Params.seo.description_max_chars -}}
+  {{- $limit := int . -}}
+  {{- if and (gt $limit 0) (gt (len $text) $limit) -}}
+    {{- $cut := substr $text 0 (sub $limit 1) -}}
+    {{- /* Do not cut a word in half: drop whatever follows the last space. */ -}}
+    {{- if not (strings.HasSuffix $cut " ") }}{{ $cut = replaceRE `\s+\S*$` "" $cut }}{{ end -}}
+    {{- $text = printf "%s…" (strings.TrimSpace $cut) -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return $text -}}

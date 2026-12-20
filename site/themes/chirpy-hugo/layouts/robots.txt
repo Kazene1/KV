@@ -1,0 +1,10 @@
+User-agent: *
+
+Disallow: /norobots/
+{{- /* Beyond upstream (opt-in, `params.robots.disallow`, B31): extra paths,
+       e.g. the result pages and API of a search service. */ -}}
+{{- range site.Params.robots.disallow }}
+Disallow: {{ . }}
+{{- end }}
+
+Sitemap: {{ "sitemap.xml" | absURL }}

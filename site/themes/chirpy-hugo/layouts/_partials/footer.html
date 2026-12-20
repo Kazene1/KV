@@ -1,0 +1,50 @@
+{{- /* Ports _includes/footer.html. D-09: credits Hugo and this project. */ -}}
+<footer
+  aria-label="Site Info"
+  class="
+    d-flex flex-column justify-content-center text-muted
+    flex-lg-row justify-content-lg-between align-items-lg-center pb-lg-3
+  "
+>
+  {{- $social := .Site.Params.social }}
+  <p>
+    {{- with .Site.Params.footer.copyright }}
+      {{- /* Site-owned footer line. `:author` becomes `params.social.name`
+             (linked to the first social link when there is one), `:year` the
+             current year. Empty keeps the upstream copyright. */ -}}
+      {{- $text := replace . ":author" $social.name -}}
+      {{- $text = replace $text ":year" (printf "%d" now.Year) -}}
+      {{- if $social.links -}}
+        {{- $text = replace $text $social.name (printf `<a href="%s">%s</a>` (index $social.links 0) $social.name) -}}
+      {{- end -}}
+      {{- $text | safeHTML }}
+    {{- else }}
+      © <time>{{ now.Year }}</time>
+      {{ if $social.links -}}
+        <a href="{{ index $social.links 0 }}">{{ $social.name }}</a>.
+      {{- else -}}
+        <em class="fst-normal">{{ $social.name }}</em>.
+      {{- end }}
+      {{ with T "copyright.brief" -}}
+        <span
+          data-bs-toggle="tooltip"
+          data-bs-placement="top"
+          title="{{ T "copyright.verbose" }}"
+        >{{ . }}</span>
+      {{- end }}
+    {{- end }}
+  </p>
+
+  <p>
+    {{- $platform := `<a href="https://gohugo.io" target="_blank" rel="noopener">Hugo</a>` -}}
+    {{- /* The tooltip is the version of this theme (data/theme.yaml, bumped by
+           the release script) and links to that GitHub release. The Chirpy
+           version this port reproduces is `params.theme_version`. */ -}}
+    {{- $version := hugo.Data.theme.version | default .Site.Params.theme_version -}}
+    {{- $theme := printf `<a data-bs-toggle="tooltip" data-bs-placement="top" title="v%s" href="https://github.com/cpalau/chirpy-hugo/releases/tag/v%s" target="_blank" rel="noopener">Chirpy Hugo</a>` $version $version -}}
+    {{- $meta := T "meta" -}}
+    {{- $meta = replace $meta ":PLATFORM" $platform -}}
+    {{- $meta = replace $meta ":THEME" $theme -}}
+    {{- $meta | safeHTML }}
+  </p>
+</footer>

@@ -1,0 +1,25 @@
+[tool.ruff]
+target-version = "py310"
+src = ["backend", "scripts"]
+line-length = 110
+extend-exclude = [".venv", "data", "site/themes", "site/public"]
+
+[tool.ruff.lint]
+select = ["F", "E", "W", "B", "I", "ASYNC", "PLE", "PLW", "RUF", "SIM"]
+ignore = [
+    "E501",   # 注释和中文说明允许长行
+    "RUF001", # 中文标点
+    "RUF002",
+    "RUF003",
+    "B008",   # FastAPI 的 Depends/File 默认值
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*.py" = ["E402"]
+"scripts/*.py" = ["E402"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["backend"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]

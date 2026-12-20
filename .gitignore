@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# 运行期状态（绝不入库）
+data/
+config.json
+*.db
+*.db-wal
+*.db-shm
+
+# Hugo：内容与产物都由后台生成
+site/public/
+site/resources/
+site/hugo.yaml
+site/content/*
+!site/content/.gitkeep
+
+# 编辑器 / 系统
+.DS_Store
+.idea/
+.vscode/

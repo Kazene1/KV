@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# KV 运维命令（需 root，或把本文件所在用户加入 sudoers）。
+#
+#   kv status          服务与站点状态
+#   kv logs [N]        最近 N 行日志（默认 80）
+#   kv restart         重启后端
+#   kv build           重新构建 Hugo 站点
+#   kv backup [文件]   导出数据库快照（默认 /root/kv-backup-<时间>.db）
+#   kv reset-password  重置管理员密码
+#   kv site apply      重新生成并应用 Caddyfile
+#   kv health          本机健康检查
+#   kv setup-token     再次显示初始化授权码（仅未创建管理员时）
+#   kv version         版本信息
+set -Eeuo pipefail
+
+KV_HOME="${KV_HOME:-/opt/kv}"
+PYTHON="${KV_HOME}/.venv/bin/python"
+UNIT="kv.service"
+
+die() { echo "错误：$*" >&2; exit 1; }
+need_root() { [ "$(id -u)" -eq 0 ] || die "请用 root 或 sudo 运行"; }
+need_home() {
+  if [ ! -x "$PYTHON" ]; then
+    echo "错误：找不到 $PYTHON，KV 可能尚未安装" >&2
+    return 1
+  fi
+}
+
+py() {
+  ( cd "${KV_HOME}/backend" && KV_HOME="$KV_HOME" "$PYTHON" -c "$1" )
+}
+
+cmd="${1:-status}"
+shift || true
+
+case "$cmd" in
+  status)
+    systemctl is-active "$UNIT" >/dev/null 2>&1 \
+      && echo "服务：运行中" || echo "服务：未运行"
+    if need_home; then py '
+from app import settings
+from app.services import hugo
+cfg = settings.config()
+state = hugo.stored_state()
+print(f"博客域名：{cfg.blog_host or "(未配置)"}")
+print(f"后台域名：{cfg.admin_host or "(同博客域名 /admin/)"}")
+print(f"应用端口：127.0.0.1:{cfg.app_port}")
+print("最近构建：" + ("成功" if state.get("ok") else "失败") + f" ({state.get('at', '从未构建')})")
+'
+    else
+      echo "程序目录：未安装（$KV_HOME）"
+    fi
+    ;;
+  logs)
+    journalctl -u "$UNIT" -n "${1:-80}" --no-pager
+    ;;
+  restart)
+    need_root
+    systemctl restart "$UNIT"
+    sleep 1
+    systemctl --no-pager --lines=5 status "$UNIT" || true
+    ;;
+  build)
+    need_root
+    need_home
+    ( cd "${KV_HOME}/backend" && KV_HOME="$KV_HOME" sudo -u kv "$PYTHON" -c '
+from app.services import hugo
+result = hugo.build("cli", wait=True)
+print(result.get("message", ""))
+print((result.get("output") or "").strip())
+raise SystemExit(0 if result.get("ok") else 1)
+' )
+    ;;
+  backup)
+    need_root
+    need_home
+    target="${1:-/root/kv-backup-$(date +%Y%m%d-%H%M%S).db}"
+    ( cd "${KV_HOME}/backend" && KV_HOME="$KV_HOME" sudo -u kv "$PYTHON" -c "
+from app.services import backup
+import shutil
+path = backup.db_snapshot()
+shutil.copy2(path, '$target')
+print('已导出：$target')
+" )
+    ;;
+  reset-password)
+    need_root
+    exec "${PYTHON}" "${KV_HOME}/scripts/reset-admin-password.py" "$@"
+    ;;
+  site)
+    need_root
+    if [ "${1:-apply}" = "apply" ]; then
+      exec /usr/local/bin/kv-site-apply
+    fi
+    die "用法：kv site apply"
+    ;;
+  health)
+    curl -fsS "http://127.0.0.1:$(py 'from app import settings; print(settings.config().app_port)')/api/health" && echo
+    ;;
+  setup-token)
+    need_home
+    py '
+from app import db, settings
+cfg = settings.config()
+if not cfg.setup_token:
+    print("已初始化（config.json 中不再保留授权码）。忘记密码请用 kv reset-password。")
+else:
+    print(f"初始化授权码：{cfg.setup_token}")
+'
+    ;;
+  version)
+    py 'from app import __version__; print("KV", __version__)'
+    "${PYTHON}" -c 'import fastapi; print("FastAPI", fastapi.__version__)' 2>/dev/null || true
+    if command -v hugo >/dev/null 2>&1; then
+      hugo version | head -1
+    elif [ -x "${KV_HOME}/.venv/bin/hugo" ]; then
+      "${KV_HOME}/.venv/bin/hugo" version | head -1
+    else
+      echo "hugo：未安装"
+    fi
+    ;;
+  -h|--help|help)
+    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+    exit 0
+    ;;
+  *)
+    die "未知命令：$cmd（kv help 查看用法）"
+    ;;
+esac

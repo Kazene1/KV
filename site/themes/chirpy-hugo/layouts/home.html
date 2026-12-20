@@ -1,0 +1,51 @@
+{{- /* Ports _layouts/home.html, including the pinned-first pagination
+       algorithm (G-10). */ -}}
+{{- define "main" -}}
+{{- $all := partial "posts-visible.html" . -}}
+{{- $pag := .Paginate $all -}}
+{{- $perPage := $pag.PagerSize -}}
+{{- $allPinned := sort (uniq (append (where $all "Params.pin" true) (where $all "Params.pin" "true"))) "Date" "desc" -}}
+{{- $allNormal := slice -}}
+{{- range $all -}}
+  {{- $pin := printf "%v" .Params.pin -}}
+  {{- if and (ne $pin "true") (not .Params.hidden) -}}
+    {{- $allNormal = $allNormal | append . -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $visibleStart := mul (sub $pag.PageNumber 1) $perPage -}}
+{{- $visibleEnd := add $visibleStart $perPage -}}
+{{- $posts := slice -}}
+{{- $pinnedSize := 0 -}}
+{{- if gt (len $allPinned) $visibleStart -}}
+  {{- if gt (len $allPinned) $visibleEnd -}}
+    {{- $pinnedSize = $perPage -}}
+  {{- else -}}
+    {{- $pinnedSize = sub (len $allPinned) $visibleStart -}}
+  {{- end -}}
+  {{- $posts = after $visibleStart $allPinned | first $pinnedSize -}}
+{{- end -}}
+
+{{- $normalSize := sub (len $pag.Pages) $pinnedSize -}}
+{{- if gt $normalSize 0 -}}
+  {{- $normalStart := 0 -}}
+  {{- if eq $pinnedSize 0 -}}
+    {{- $normalStart = sub $visibleStart (len $allPinned) -}}
+  {{- end -}}
+  {{- $posts = $posts | append (after $normalStart $allNormal | first $normalSize) -}}
+{{- end -}}
+{{- /* The cards use h2 (several per page); the listing needs its own h1
+       for the heading hierarchy and the SEO audit. From page 2 on it carries
+       "N/total" so each page has a distinct h1 in any language (the theme
+       ships no translation key for "page"). */ -}}
+<h1 class="visually-hidden">{{ site.Title }}{{ with $pag }}{{ if gt .PageNumber 1 }} — {{ .PageNumber }}/{{ .TotalPages }}{{ end }}{{ end }}</h1>
+<div id="post-list" class="flex-grow-1 px-xl-1">
+  {{- range $i, $p := $posts }}
+  {{ partial "post-card.html" (dict "page" $p "priority" (eq $i 0)) }}
+  {{- end }}
+</div>
+
+{{- if gt $pag.TotalPages 1 }}
+{{ partial "post-paginator.html" $pag }}
+{{- end }}
+{{- end }}
