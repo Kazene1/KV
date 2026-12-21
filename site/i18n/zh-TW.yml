@@ -6,3 +6,5 @@ navigation:
   sidebar: "側欄"
   topbar: "頂端導覽"
   breadcrumb: "麵包屑導覽"
+
+kv_no_posts: "還沒有已發佈的文章。"

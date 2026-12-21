@@ -88,3 +88,14 @@ def test_admin_redirect_keeps_public_scheme_and_shell_is_not_cacheable(admin_cli
         assert response.status_code == 200
         assert response.headers["cache-control"] == "no-store"
     assert admin_client.get("/admin", headers={"Host": BLOG_HOST}).status_code == 404
+
+
+def test_shared_domain_serves_admin_and_admin_api(admin_client):
+    from app import settings
+    from app.deploy import caddy
+
+    settings.save_config(admin_host="")
+    assert admin_client.get("/admin/", headers={"Host": BLOG_HOST}).status_code == 200
+    assert admin_client.get("/api/admin/me", headers={"Host": BLOG_HOST}).status_code == 200
+    assert admin_client.get("/api/admin/site").json()["admin_url"] == f"https://{BLOG_HOST}/admin/"
+    assert "@admin path /admin /admin/* /api/* /media/*" in caddy.render()

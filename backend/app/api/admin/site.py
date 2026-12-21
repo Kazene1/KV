@@ -79,7 +79,11 @@ def get_site() -> dict:
         "admin_origin_port": cfg.admin_origin_port,
         "email": cfg.email,
         "blog_url": cfg.blog_url,
-        "admin_url": (f"{'https' if cfg.https else 'http'}://{cfg.admin_host}" if cfg.admin_host else ""),
+        "admin_url": (
+            f"{'https' if cfg.https else 'http'}://{cfg.admin_host}"
+            if cfg.admin_host
+            else f"{cfg.blog_url}/admin/"
+        ),
         "build": hugo.status(),
         "public_dir": str(settings.SITE_PUBLIC_DIR),
     }

@@ -6,3 +6,5 @@ navigation:
   sidebar: "Sidebar"
   topbar: "Top bar"
   breadcrumb: "Breadcrumb"
+
+kv_no_posts: "No posts have been published yet."

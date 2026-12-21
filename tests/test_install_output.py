@@ -134,7 +134,7 @@ def test_install_confirmation_rejects_no_invalid_and_eof(tmp_path, stdin, messag
 def _confirm_install(tmp_path, stdin):
     return _run(
         tmp_path / "install.log",
-        'KV_ASSUME_YES=0 BLOG_DOMAIN=blog.example.com ADMIN_DOMAIN=admin.example.com LE_EMAIL=ops@example.com; ask_domains; echo confirmed',
+        "KV_ASSUME_YES=0 BLOG_DOMAIN=blog.example.com ADMIN_DOMAIN=admin.example.com LE_EMAIL=ops@example.com; ask_domains; echo confirmed",
         stdin=stdin,
     )
 
@@ -142,14 +142,14 @@ def _confirm_install(tmp_path, stdin):
 def test_apt_only_installs_missing_packages_and_reuses_index(tmp_path):
     result = _run(
         tmp_path / "install.log",
-        '''PKG=apt
+        """PKG=apt
         dpkg-query() { if [[ ${@: -1} == present ]]; then printf 'install ok installed'; else return 1; fi; }
         run_logged() { echo "$*"; }
         pkg_install present
         pkg_install present missing1
         pkg_install missing2
         APT_INDEX_READY=0
-        pkg_install caddy''',
+        pkg_install caddy""",
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == [
@@ -173,7 +173,7 @@ def test_prefetch_reuses_download_or_falls_back(tmp_path, prefetch_ok):
         f'''KV_SRC=/nonexistent
         SOURCE_TMP=$(mktemp -d)
         trap cleanup_install EXIT
-        ( {'cp ' + shlex.quote(str(archive)) + ' "$SOURCE_TMP/kv.tar.gz"' if prefetch_ok else 'exit 1'} ) &
+        ( {"cp " + shlex.quote(str(archive)) + ' "$SOURCE_TMP/kv.tar.gz"' if prefetch_ok else "exit 1"} ) &
         SOURCE_PID=$!
         http_download() {{ echo fallback; cp {shlex.quote(str(archive))} "$2"; }}
         fetch_source
@@ -182,3 +182,67 @@ def test_prefetch_reuses_download_or_falls_back(tmp_path, prefetch_ok):
     )
     assert result.returncode == 0, result.stderr
     assert ("fallback" in result.stdout) is not prefetch_ok
+
+
+def test_auto_domain_generates_two_random_hostnames(tmp_path):
+    result = _run(
+        tmp_path / "install.log",
+        """BLOG_DOMAIN="" ADMIN_DOMAIN="" KV_SKIP_CADDY=0 SETUP_TOKEN=test
+        public_ipv4() { echo 192.0.2.42; }
+        resolve_domains
+        summary""",
+    )
+    assert result.returncode == 0, result.stderr
+    assert re.search(r"博客：https://blog-[0-9a-f]{8}-192-0-2-42\.nip\.io", result.stdout)
+    assert re.search(r"后台：https://admin-[0-9a-f]{8}-192-0-2-42\.nip\.io/", result.stdout)
+
+
+def test_reinstall_retains_configured_domains_without_probing_ip(tmp_path):
+    (tmp_path / "config.json").write_text(
+        '{"blog_host":"blog-old.example.com","admin_host":"admin-old.example.com"}'
+    )
+    result = _run(
+        tmp_path / "install.log",
+        f'''KV_HOME={shlex.quote(str(tmp_path))} KV_ALLOW_REINSTALL=1 BLOG_DOMAIN="" ADMIN_DOMAIN=""
+        public_ipv4() {{ echo "unexpected probe" >&2; return 1; }}
+        resolve_domains
+        printf '%s %s' "$BLOG_DOMAIN" "$ADMIN_DOMAIN"''',
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "blog-old.example.com admin-old.example.com"
+
+
+def test_https_check_reports_blog_and_admin_separately(tmp_path):
+    result = _run(
+        tmp_path / "install.log",
+        """BLOG_DOMAIN=blog.example.com ADMIN_DOMAIN=admin.example.com KV_SKIP_CADDY=0 SETUP_TOKEN=test
+        curl() {
+          case "${@: -1}" in
+            https://blog.example.com/) printf 200 ;;
+            https://admin.example.com/) echo 'TLS handshake failed' >&2; return 35 ;;
+            *) return 1 ;;
+          esac
+        }
+        check_https_entries
+        summary""",
+    )
+    assert result.returncode == 0, result.stderr
+    assert "博客检查：本机 HTTPS 已验证" in result.stdout
+    assert "后台检查：本机 HTTPS 尚未验证" in result.stdout
+    assert "TLS handshake failed" in (tmp_path / "install.log").read_text()
+
+
+def test_failed_deployment_prints_probe_error_and_saves_service_logs(tmp_path):
+    log = tmp_path / "install.log"
+    log.write_text("curl: certificate verify failed\n")
+    result = _run(
+        log,
+        """KV_SKIP_CADDY=0 CADDY_OK=1 BUILD_OK=1 SELF_CHECK_OK=0
+        journalctl() { printf 'journal for %s\\n' "$2"; }
+        report_install_diagnostics""",
+    )
+    assert result.returncode == 0, result.stderr
+    assert "certificate verify failed" in result.stderr
+    assert "journal for caddy" not in result.stderr
+    assert "journal for caddy" in log.read_text()
+    assert "journal for kv.service" in log.read_text()

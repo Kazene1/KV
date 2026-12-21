@@ -219,6 +219,7 @@ def test_footer_build_fallback_uses_site_year_and_preserves_custom_text(admin_cl
     page = (tmp_path / "index.html").read_text(encoding="utf-8")
     assert '<time datetime="2027" data-kv-copyright-year="Asia/Shanghai">2027</time>' in page
     assert "手工写的 2020" in page
+    assert "还没有已发布的文章。" in page
     assert 'href="https://beian.miit.gov.cn/"' in page
     assert "测试备案" in page
 
