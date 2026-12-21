@@ -194,8 +194,14 @@ ask_domains() {
   echo "  安装目录：${KV_HOME}"
   echo "  博客域名：${BLOG_DOMAIN:-（自动探测）}"
   echo "  后台域名：${ADMIN_DOMAIN:-（与博客同域 /admin/）}"
-  read -r -p "确认开始安装？[y/N] " reply
-  case "$reply" in y|Y|yes|YES) ;; *) die "已取消" ;; esac
+  local reply
+  # Keep EOF distinct from an intentional blank answer (Enter).
+  IFS=$' \t\r' read -r -p "确认开始安装？[Y/n] " reply || die "未收到安装确认（可使用 KV_ASSUME_YES=1 跳过）"
+  case "${reply,,}" in
+    ""|y|yes) return 0 ;;
+    n|no) die "已取消" ;;
+    *) die "无法识别确认输入，请输入 y 或 n（回车默认 y）" ;;
+  esac
 }
 
 public_ipv4() {

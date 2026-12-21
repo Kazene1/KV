@@ -12,10 +12,11 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def _run(log_path, commands):
+def _run(log_path, commands, *, stdin=None):
     return subprocess.run(
         ["bash", "-c", 'source ./install.sh; INSTALL_LOG="$1"; ' + commands, "test", str(log_path)],
         cwd=ROOT,
+        input=stdin,
         capture_output=True,
         text=True,
         check=False,
@@ -110,3 +111,29 @@ def test_verbose_mode_does_not_redraw_terminal():
     assert result.returncode == 0
     assert "[4/5] 生成站点".encode() in result.stdout
     assert b"\x1b[2K" not in result.stdout
+
+
+@pytest.mark.parametrize("answer", ["", "y", "Y", "YeS", "  y  ", "Y\r"])
+def test_install_confirmation_defaults_yes(tmp_path, answer):
+    result = _confirm_install(tmp_path, answer + "\n")
+    assert result.returncode == 0, result.stderr
+    assert "confirmed" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("stdin", "message"),
+    [("n\n", "已取消"), ("nO\n", "已取消"), ("maybe\n", "无法识别"), ("", "未收到安装确认")],
+)
+def test_install_confirmation_rejects_no_invalid_and_eof(tmp_path, stdin, message):
+    result = _confirm_install(tmp_path, stdin)
+    assert result.returncode != 0
+    assert message in result.stderr
+    assert "confirmed" not in result.stdout
+
+
+def _confirm_install(tmp_path, stdin):
+    return _run(
+        tmp_path / "install.log",
+        'KV_ASSUME_YES=0 BLOG_DOMAIN=blog.example.com ADMIN_DOMAIN=admin.example.com LE_EMAIL=ops@example.com; ask_domains; echo confirmed',
+        stdin=stdin,
+    )
