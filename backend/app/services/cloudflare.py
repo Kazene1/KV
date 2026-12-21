@@ -5,8 +5,6 @@ from __future__ import annotations
 import ipaddress
 from typing import Optional
 
-import httpx
-
 CF_API = "https://api.cloudflare.com/client/v4"
 SSL_MODES = ("off", "flexible", "full", "strict")
 
@@ -17,11 +15,21 @@ class CFError(Exception):
         self.status_code = status_code
 
 
+def _http_client():
+    # Existing deployments may have updated source before syncing dependencies.
+    try:
+        import httpx
+    except ImportError as exc:
+        raise CFError("缺少 Cloudflare 客户端依赖，请更新 KV 的 Python 依赖") from exc
+    return httpx
+
+
 async def _request(
     method: str, path: str, token: str, *, params=None, json_body=None, timeout: float = 15.0
 ) -> dict:
     if not token:
         raise CFError("还没有填写 Cloudflare API Token")
+    httpx = _http_client()
     url = f"{CF_API}{path}"
     headers = {
         "Authorization": f"Bearer {token.strip()}",
@@ -194,6 +202,10 @@ async def origin_rules(token: str, zone_id: str) -> dict:
 
 async def detect_public_ip() -> str:
     """探测服务器公网出口 IP：先问 ipify，再退到 Cloudflare trace。"""
+    try:
+        httpx = _http_client()
+    except CFError:
+        return ""
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(6.0, connect=4.0)) as client:
             r = await client.get("https://api.ipify.org")

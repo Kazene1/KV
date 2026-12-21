@@ -14,7 +14,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__, db, settings
@@ -82,6 +82,11 @@ def create_app() -> FastAPI:
     app.include_router(admin.router, prefix="/api/admin")
 
     # 后台 SPA：独立后台域名时挂在根路径，单域名部署时同时可用 /admin/。
+    @app.get("/admin", include_in_schema=False)
+    def admin_entry() -> RedirectResponse:
+        # Relative redirect retains the public HTTPS scheme on HTTP CDN origins.
+        return RedirectResponse("/admin/")
+
     app.mount("/admin", StaticFiles(directory=ADMIN_STATIC_DIR, html=True), name="admin")
     app.mount("/", StaticFiles(directory=ADMIN_STATIC_DIR, html=True), name="root")
 

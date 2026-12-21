@@ -282,7 +282,7 @@ function renderDomain(panel, site) {
         });
         const apply = result.apply || {};
         toast(
-          apply.ok ? '域名配置已应用' : `配置已保存，但应用失败：${apply.message || '未知原因'}`,
+          apply.ok ? '域名配置已应用' : `应用失败，已保留原配置：${apply.message || '未知原因'}`,
           apply.ok ? 'ok' : 'error'
         );
       } catch (error) {

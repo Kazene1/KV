@@ -318,3 +318,17 @@ def test_independent_cloudflare_origins(admin_client, monkeypatch):
         admin_client.put("/api/admin/site", json={"admin_host": "", "admin_origin_tls": "origin"}).status_code
         == 400
     )
+
+
+def test_failed_caddy_apply_keeps_admin_on_previous_domain(admin_client, monkeypatch):
+    from conftest import ADMIN_HOST
+
+    from app.api.admin import site
+
+    monkeypatch.setattr(site, "_apply", lambda: {"ok": False, "message": "Caddy rejected configuration"})
+    monkeypatch.setattr(hugo, "build_async", lambda _: pytest.fail("must not publish failed configuration"))
+    response = admin_client.put("/api/admin/site", json={"admin_host": "new.example.net"})
+    assert response.status_code == 200
+    assert not response.json()["apply"]["ok"]
+    assert response.json()["config"]["admin_host"] == ADMIN_HOST
+    assert admin_client.get("/api/admin/me").status_code == 200

@@ -31,7 +31,9 @@ class SecurityHeadersMiddleware:
             return
 
         path = scope.get("path", "") or ""
-        is_admin = path == "/admin" or path.startswith(("/admin/", "/api/admin"))
+        is_admin = path in ("/", "/index.html", "/admin") or path.startswith(
+            ("/assets/", "/admin/", "/api/admin")
+        )
         extra = list(BASE_HEADERS)
         if is_admin:
             extra.append((b"content-security-policy", ADMIN_CSP.encode()))
