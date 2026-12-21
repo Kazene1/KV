@@ -1,10 +1,10 @@
-/** 仪表盘：常用任务、内容概况、最近评论和发布状态。 */
+/** 仪表盘：常用任务、内容概况和发布状态。 */
 import { api } from '../api.js';
-import { emptyState, esc, fmtBytes, fmtDate, fmtNumber, pageHead } from '../ui.js';
+import { fmtBytes, fmtDate, fmtNumber, pageHead } from '../ui.js';
 
 export async function render(container) {
   const data = await api.get('/api/admin/dashboard');
-  const { posts, comments, media, build, visits } = data;
+  const { posts, media, build, visits } = data;
 
   const buildBadge = build.running
     ? '<span class="badge badge--warn">构建中…</span>'
@@ -15,7 +15,7 @@ export async function render(container) {
         : '<span class="badge">从未构建</span>';
 
   container.innerHTML = `
-    ${pageHead('仪表盘', '', '在这里管理内容、审核评论，查看博客发布状态。')}
+    ${pageHead('仪表盘', '', '在这里管理内容，查看博客发布状态。')}
     <section class="card dashboard-start" aria-labelledby="dashboard-start-title">
       <h3 id="dashboard-start-title">开始创作</h3>
       <p class="muted">写一篇新文章，或回到文章列表继续编辑草稿。</p>
@@ -30,11 +30,6 @@ export async function render(container) {
         <span class="stat__label">已发布文章</span>
         <span class="stat__value">${fmtNumber(posts.published)}</span>
         <span class="stat__extra">草稿 ${fmtNumber(posts.drafts)} · 页面 ${fmtNumber(posts.pages)}</span>
-      </div>
-      <div class="card stat">
-        <span class="stat__label">待审核评论</span>
-        <span class="stat__value">${fmtNumber(comments.pending)}</span>
-        <span class="stat__extra">已通过 ${fmtNumber(comments.approved)} · 垃圾 ${fmtNumber(comments.spam)}</span>
       </div>
       <div class="card stat">
         <span class="stat__label">媒体库</span>
@@ -52,28 +47,9 @@ export async function render(container) {
       </div>
     </section>
 
-    <div class="split mt-4">
-      <div class="card">
-        <div class="card__head"><h3>最近评论</h3><a class="muted small" href="#/comments">全部评论</a></div>
-        ${
-          data.recent_comments.length
-            ? `<ul class="kv-list">${data.recent_comments
-                .map(
-                  (item) => `<li><strong>${esc(item.author)}</strong>
-                    <span class="muted small">${esc(item.post_slug)}</span>
-                    <span class="muted">${fmtDate(item.created_at)}</span></li>`
-                )
-                .join('')}</ul>`
-            : emptyState({
-                title: '还没有评论',
-                text: '前台文章页的评论提交后会出现在这里，取决于是否需要审核。',
-              })
-        }
-      </div>
-      <div class="card">
+    <div class="card mt-4">
         <div class="card__head"><h3>站点构建</h3>${buildBadge}</div>
         <p class="muted">发布或修改内容后，系统会自动重新生成博客。</p>
         <a class="btn btn--ghost btn--small mt-3" href="#/settings/build">查看构建详情</a>
-      </div>
     </div>`;
 }

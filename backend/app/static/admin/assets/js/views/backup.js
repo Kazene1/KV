@@ -8,7 +8,7 @@ export async function render(container) {
     <div class="split">
       <div class="card">
         <div class="card__head"><h3>导出</h3></div>
-        <p class="small muted">JSON 备份包含设置、文章/页面、标签与评论，不含图片二进制和账号。
+        <p class="small muted">JSON 备份包含设置、文章/页面和标签，不含图片二进制和账号。
           恢复后请重新设置密码。</p>
         <div class="toolbar mt-3">
           <button class="btn" data-action="export">下载 JSON 备份</button>
@@ -24,7 +24,7 @@ export async function render(container) {
           <label for="import-mode">导入方式</label>
           <select id="import-mode">
             <option value="merge">合并：按 slug 覆盖同名内容，保留其他内容</option>
-            <option value="replace">替换：清空现有文章与评论后导入</option>
+            <option value="replace">替换：清空现有文章后导入</option>
           </select>
         </div>
         <label class="btn btn--ghost btn--small">
@@ -42,7 +42,7 @@ export async function render(container) {
       <div class="card__head"><h3>从 blog-l-ui 迁移</h3></div>
       <p class="small muted">如果旧站还在运行，可以在服务器上执行仓库里的
         <span class="mono">python scripts/import-blog-l-ui.py --db /opt/myblog/data/blog.db</span>，
-        直接把旧 SQLite 的文章、标签和评论导入当前数据库。</p>
+        直接把旧 SQLite 的文章和标签导入当前数据库。</p>
     </div>`;
 
   const fileInput = container.querySelector('#import-file');
@@ -78,7 +78,7 @@ export async function render(container) {
       const mode = container.querySelector('#import-mode').value;
       if (
         mode === 'replace' &&
-        !(await confirmAction('替换模式会先清空现有文章与评论，确认继续？', '继续导入'))
+        !(await confirmAction('替换模式会先清空现有文章，确认继续？', '继续导入'))
       ) {
         return;
       }
@@ -87,7 +87,7 @@ export async function render(container) {
       button.disabled = true;
       try {
         const result = await api.upload(`/api/admin/backup/import?mode=${mode}`, form);
-        toast(`导入完成：${result.posts} 篇内容、${result.comments} 条评论`, 'ok');
+        toast(`导入完成：${result.posts} 篇内容`, 'ok');
         await api.post('/api/admin/site/build', {});
         toast('站点已重建', 'ok');
       } catch (error) {

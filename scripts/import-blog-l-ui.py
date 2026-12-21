@@ -10,7 +10,6 @@
 默认只读取旧库（以只读方式打开），不修改旧站。迁移范围：
 
 * posts（含标签、置顶、发布状态）→ posts + post_tags
-* comments（全部状态）→ comments
 * 站点标题等文本设置需要到后台「站点设置」里重新填
 
 不迁移：媒体二进制（旧站可能在 Telegram 或 data/localmedia）、管理员账号与密码、
@@ -60,11 +59,7 @@ def main() -> int:
     if table_exists(old, "post_tags"):
         for row in old.execute("SELECT post_id, tag FROM post_tags"):
             old_tags.setdefault(int(row["post_id"]), []).append(str(row["tag"]))
-    old_comments = (
-        old.execute("SELECT * FROM comments ORDER BY id").fetchall() if table_exists(old, "comments") else []
-    )
-
-    print(f"旧站：{len(old_posts)} 篇内容，{len(old_comments)} 条评论")
+    print(f"旧站：{len(old_posts)} 篇内容")
     if args.dry_run:
         for row in old_posts[:10]:
             print(" -", row["title"])
@@ -72,7 +67,7 @@ def main() -> int:
 
     db.init_db()
     now = clock.iso_now()
-    posts_imported = comments_imported = skipped = 0
+    posts_imported = skipped = 0
 
     for row in old_posts:
         title = (row["title"] or "").strip() or "未命名"
@@ -107,24 +102,7 @@ def main() -> int:
             )
         posts_imported += 1
 
-    for row in old_comments:
-        status = row["status"] if row["status"] in ("pending", "approved", "spam") else "approved"
-        db.execute(
-            "INSERT INTO comments (post_slug, author, email, body, status, created_at, updated_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (
-                (row["post_slug"] or "")[:120],
-                (row["author"] or "访客")[:40],
-                (row["email"] or "")[:120] if "email" in row else "",
-                (row["body"] or "")[:2000],
-                status,
-                (row["created_at"] or now)[:19],
-                now,
-            ),
-        )
-        comments_imported += 1
-
-    print(f"完成：导入 {posts_imported} 篇内容、{comments_imported} 条评论，跳过 {skipped} 篇同名文章。")
+    print(f"完成：导入 {posts_imported} 篇内容，跳过 {skipped} 篇同名文章。")
     print("接下来：后台 → 设置 → 保存并重新构建；并把文章里的旧图片地址换成 /media/<新编号>。")
     return 0
 

@@ -180,19 +180,12 @@ const CASES = [
     assert(node.querySelector('#media-grid'), '缺少媒体网格');
   }),
 
-  check('评论列表', async () => {
-    const view = await load('views/comments.js');
-    const node = mount();
-    await view.render(node, context(['comments']));
-    assert(node.querySelector('.card'), '页面没有渲染出卡片');
-  }),
-
   check('后台导航包含已接通的模块', async () => {
     const response = await fetch(`${BASE}/admin/`);
     assert(response.ok, '后台入口不可访问');
     const { document: page } = new JSDOM(await response.text()).window;
     const routes = [...page.querySelectorAll('#nav [data-route]')].map((link) => link.dataset.route);
-    assert(routes.join(',') === 'dashboard,posts,media,comments,presentation,settings,visitors,backup,account', `导航不匹配：${routes}`);
+    assert(routes.join(',') === 'dashboard,posts,media,presentation,settings,visitors,backup,account', `导航不匹配：${routes}`);
     assert(page.querySelectorAll('a[aria-label="打开博客"]').length === 1, '打开博客入口重复');
   }),
 

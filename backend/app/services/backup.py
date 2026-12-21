@@ -1,6 +1,6 @@
 """备份与恢复：JSON 内容导出/导入 + 数据库快照。
 
-包含：设置、文章/页面（含标签）、评论。
+包含：设置、文章/页面（含标签）。旧评论只保留在数据库快照。
 不包含：媒体二进制（在 data/media，直接 rsync/打包即可）、账号与会话
 （避免备份文件变成凭据泄露渠道；恢复后重新初始化或由管理员改密）。
 """
@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Dict
 
 from .. import clock, db, settings
-from . import comments, posts, site_settings
+from . import posts, site_settings
 
 FORMAT = "kv-backup"
 VERSION = 1
@@ -49,17 +49,6 @@ def export_payload() -> Dict[str, Any]:
             }
             for post in posts.published() + _drafts()
         ],
-        "comments": [
-            {
-                "post_slug": row["post_slug"],
-                "author": row["author"],
-                "email": row["email"],
-                "body": row["body"],
-                "status": row["status"],
-                "created_at": row["created_at"],
-            }
-            for row in db.query("SELECT * FROM comments ORDER BY id")
-        ],
     }
 
 
@@ -84,23 +73,18 @@ def _check(payload: Any) -> Dict[str, Any]:
 
 
 def import_payload(payload: Any, mode: str = "merge") -> Dict[str, int]:
-    """导入备份。``mode='replace'`` 会先清空现有文章与评论。"""
+    """导入备份。``mode='replace'`` 会先清空现有文章。"""
     data = _check(payload)
     if mode not in ("merge", "replace"):
         raise BackupError("导入模式只能是 merge 或 replace")
     posts_in = data.get("posts", [])
-    comments_in = data.get("comments", [])
-    if not isinstance(comments_in, list) or len(comments_in) > MAX_ITEMS * 4:
-        raise BackupError("备份里的评论数据不合法")
-
     if mode == "replace":
         save_pre_import_snapshot()
 
-    imported_posts = imported_comments = 0
+    imported_posts = 0
     with db.transaction() as conn:
         if mode == "replace":
             conn.execute("DELETE FROM posts")
-            conn.execute("DELETE FROM comments")
             conn.execute("DELETE FROM post_tags")
 
         for item in posts_in:
@@ -146,32 +130,12 @@ def import_payload(payload: Any, mode: str = "merge") -> Dict[str, int]:
             )
             imported_posts += 1
 
-        if mode == "replace":
-            for item in comments_in:
-                if not isinstance(item, dict):
-                    continue
-                status = item.get("status") if item.get("status") in comments.STATUSES else "approved"
-                conn.execute(
-                    "INSERT INTO comments (post_slug, author, email, body, status, created_at, updated_at)"
-                    " VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    (
-                        str(item.get("post_slug") or "")[:120],
-                        str(item.get("author") or "")[:40] or "访客",
-                        str(item.get("email") or "")[:120],
-                        str(item.get("body") or "")[:2000],
-                        status,
-                        str(item.get("created_at") or clock.iso_now())[:19],
-                        clock.iso_now(),
-                    ),
-                )
-                imported_comments += 1
-
     if data.get("settings"):
         with suppress(TypeError, ValueError):
             site_settings.save(
                 {key: value for key, value in data["settings"].items() if key in site_settings.FIELDS}
             )
-    return {"posts": imported_posts, "comments": imported_comments}
+    return {"posts": imported_posts}
 
 
 def pre_import_snapshot_path() -> Path:
