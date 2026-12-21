@@ -40,22 +40,9 @@ sudo KV_ALLOW_REINSTALL=1 bash install.sh
 `rsync` 会更新程序文件但保留 `data/`、`config.json`；随后自动重建站点。
 数据库结构变更全部是追加式的（`CREATE TABLE/INDEX IF NOT EXISTS`），不需要手工迁移。
 
-## 备份
+## 升级前保留数据
 
-```bash
-kv backup                    # → /root/kv-backup-YYYYmmdd-HHMMSS.db
-```
-
-后台「备份 → 下载 JSON 备份」导出内容（设置、文章、标签），适合搬家；
-「下载数据库快照」是完整 SQLite（含账号哈希），适合整机恢复。
-
-恢复：
-
-1. 停服务：`systemctl stop kv`
-2. 覆盖 `/opt/kv/data/kv.db`（连同删除 `kv.db-wal`、`kv.db-shm`）
-3. 启服务：`systemctl start kv`，再 `kv build`
-
-媒体文件在 `/opt/kv/data/media/`，用 `rsync` 单独同步即可。
+KV 不提供后台备份或恢复入口。需要额外保护数据时，请在升级前使用 VPS 提供商的磁盘快照，或在停掉 KV 服务后将安装目录的 `data/` 和 `config.json` 复制到仅管理员可读的位置。已有快照文件不会被升级删除。
 
 ## 忘记后台密码
 
@@ -195,7 +182,7 @@ sudo install -m 0640 -o root -g caddy ./admin-key.pem /etc/caddy/origin/admin.ke
 「域名与访问」仅修改本机；另一个「Cloudflare CDN」页签可以显式写入 Cloudflare。同一 Cloudflare Zone 的两个主机名默认共享 Zone 的 SSL/TLS 模式；如果确实要混用不同边缘模式，需确认 Cloudflare 支持相应的按主机名规则，或分属不同 Zone。不要为了一个 HTTP 回源域名把整个 Zone 降为 Flexible，也不要让 Flexible 回源访问强制跳转 HTTPS 的源站，否则可能发生重定向循环。
 
 
-到「站点设置 → Cloudflare CDN」验证并保存仅授权目标 Zone 的 API Token：至少需 Zone Read、DNS Edit；管理 SSL/TLS 和「始终使用 HTTPS」需 Zone Settings Edit；读取 Origin Rules 需要相应读取权限。Token 仅保存在本机 `data/cloudflare-token`（0600），不会进入内容备份。逐个域名点击「检测此域名」检查 Zone、DNS 记录和回源规则，然后仅勾选需要绑定的域名，填写各自的 A/AAAA/CNAME 目标并确认。公网 IP 探测只提供出口 IP，NAT 环境需自行核对真正可入站的地址。
+到「站点设置 → Cloudflare CDN」验证并保存仅授权目标 Zone 的 API Token：至少需 Zone Read、DNS Edit；管理 SSL/TLS 和「始终使用 HTTPS」需 Zone Settings Edit；读取 Origin Rules 需要相应读取权限。Token 仅保存在本机 `data/cloudflare-token`（0600）。逐个域名点击「检测此域名」检查 Zone、DNS 记录和回源规则，然后仅勾选需要绑定的域名，填写各自的 A/AAAA/CNAME 目标并确认。公网 IP 探测只提供出口 IP，NAT 环境需自行核对真正可入站的地址。
 
 非默认回源端口先在「域名与访问」配置 Caddy，再在 Cloudflare 编辑对应 Origin Rule，并放行该端口；KV 会读取规则用于诊断，不会替你创建或覆盖规则。多个同名 A/AAAA/CNAME 记录不会被自动删除或随意覆盖，需要先到 Cloudflare 确认。多项远程修改不是原子操作：如果结果显示部分失败，应先检测当前状态，再重试失败项。不要给后台域名配置 Cloudflare Cache Everything。
 

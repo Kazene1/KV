@@ -29,9 +29,6 @@ CONTENT_DIR = SITE_DIR / "content"
 POSTS_DIR = CONTENT_DIR / "posts"
 PAGES_DIR = CONTENT_DIR / "pages"
 CONFIG_FILE = SITE_DIR / "hugo.yaml"
-FRIENDS_FILE = CONTENT_DIR / "kv-friend-links.md"
-FRIENDS_URL = "/community/links/"
-FRIENDS_TITLES = {"zh-CN": "友链", "zh-TW": "友站連結", "en": "Blogroll", "ja": "リンク集"}
 BUILD_TIMEOUT = 180
 
 LABELS = {
@@ -135,7 +132,7 @@ def _avatar_url() -> str:
     return f"/media/{media_id}" if media_id else "/assets/img/favicons/web-app-manifest-192x192.png"
 
 
-def _menus(labels: Dict[str, str], pages: list[dict], friends_title: str) -> list[dict]:
+def _menus(labels: Dict[str, str], pages: list[dict]) -> list[dict]:
     items = [
         {
             "name": labels["categories"],
@@ -160,19 +157,10 @@ def _menus(labels: Dict[str, str], pages: list[dict], friends_title: str) -> lis
                 "params": {"icon": "fas fa-info-circle" if page["slug"] == "about" else "fas fa-file-lines"},
             }
         )
-    if friends_title:
-        items.append(
-            {
-                "name": friends_title,
-                "pageRef": "/kv-friend-links",
-                "weight": len(items) + 1,
-                "params": {"icon": "fas fa-link"},
-            }
-        )
     return items
 
 
-def _render_config(settings_map: Dict[str, Any], pages: list[dict], friends_title: str = "") -> str:
+def _render_config(settings_map: Dict[str, Any], pages: list[dict]) -> str:
     labels = _labels()
     # 没配域名（本地开发）时用相对链接，预览换个端口也能点通。
     relative = not settings.config().blog_host
@@ -183,7 +171,6 @@ def _render_config(settings_map: Dict[str, Any], pages: list[dict], friends_titl
     social_links = [item["url"] for item in settings_map.get("social_links") or [] if item.get("url")]
     footer = str(settings_map.get("footer_text") or "")
     icp = str(settings_map.get("icp") or "")
-    friend_links = [item for item in settings_map.get("friend_links", []) if item["enabled"]]
 
     lines: list[str] = [
         "# 本文件由 KV 后台生成（设置 → 保存并重新构建），请勿手工编辑。",
@@ -289,14 +276,12 @@ def _render_config(settings_map: Dict[str, Any], pages: list[dict], friends_titl
         [
             "  kv:",
             f"    api_base: {_yaml_str('')}",
-            f"    announcement: {_yaml_str(settings_map.get('announcement') or '')}",
-            f"    friend_links: {json.dumps(friend_links, ensure_ascii=False)}",
             f"    visits_enabled: {'true' if settings_map.get('visits_enabled') else 'false'}",
         ]
     )
     lines.append("menus:")
     lines.append("  main:")
-    for item in _menus(labels, pages, friends_title):
+    for item in _menus(labels, pages):
         lines.append(f"    - name: {_yaml_str(item['name'])}")
         lines.append(f"      pageRef: {_yaml_str(item['pageRef'])}")
         lines.append(f"      weight: {item['weight']}")
@@ -376,18 +361,9 @@ def generate() -> Dict[str, Any]:
         ),
         encoding="utf-8",
     )
-    friends_title = ""
-    if any(item["enabled"] for item in site_settings_map["friend_links"]):
-        friends_title = FRIENDS_TITLES[site_settings_map["lang"]]
-        FRIENDS_FILE.write_text(
-            _front_matter(
-                {"title": friends_title, "url": FRIENDS_URL, "layout": "kv-friends", "sitemap": True}
-            ),
-            encoding="utf-8",
-        )
-    else:
-        FRIENDS_FILE.unlink(missing_ok=True)
-    CONFIG_FILE.write_text(_render_config(site_settings_map, page_items, friends_title), encoding="utf-8")
+    # Remove the generated page left by versions with a public blogroll.
+    (CONTENT_DIR / "kv-friend-links.md").unlink(missing_ok=True)
+    CONFIG_FILE.write_text(_render_config(site_settings_map, page_items), encoding="utf-8")
     return {
         "posts": len(post_items),
         "pages": len(page_items),

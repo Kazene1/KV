@@ -85,13 +85,3 @@ export function qs(params) {
   const text = search.toString();
   return text ? `?${text}` : '';
 }
-
-/** 触发浏览器下载（带 Cookie 的 GET 直接跳转即可）。 */
-export function download(path) {
-  const link = document.createElement('a');
-  link.href = path;
-  link.rel = 'noopener';
-  document.body.append(link);
-  link.click();
-  link.remove();
-}

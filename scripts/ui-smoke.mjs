@@ -185,26 +185,8 @@ const CASES = [
     assert(response.ok, '后台入口不可访问');
     const { document: page } = new JSDOM(await response.text()).window;
     const routes = [...page.querySelectorAll('#nav [data-route]')].map((link) => link.dataset.route);
-    assert(routes.join(',') === 'dashboard,posts,media,presentation,settings,visitors,backup,account', `导航不匹配：${routes}`);
+    assert(routes.join(',') === 'dashboard,posts,media,settings,visitors,account', `导航不匹配：${routes}`);
     assert(page.querySelectorAll('a[aria-label="打开博客"]').length === 1, '打开博客入口重复');
-  }),
-
-  check('公告与友链表单及排序', async () => {
-    const view = await load('views/presentation.js');
-    const node = mount();
-    await view.render(node, context(['presentation']));
-    assert(node.querySelector('[name="announcement"]'), '缺少公告输入框');
-    const list = node.querySelector('#friend-links');
-    const add = node.querySelector('#add-friend');
-    const initialLength = list.children.length;
-    add.click();
-    add.click();
-    assert(list.children.length === initialLength + 2, '友链没有添加到表单');
-    const last = list.lastElementChild;
-    last.querySelector('[data-action="up"]').click();
-    assert(last.nextElementSibling === list.lastElementChild, '友链没有上移');
-    last.querySelector('[data-action="remove"]').click();
-    assert(!list.contains(last), '友链没有移除');
   }),
 
   check('访问统计、记录筛选与封禁表单', async () => {
@@ -251,13 +233,6 @@ const CASES = [
     const node = mount();
     await view.render(node, context(['settings', 'build']));
     assert(node.querySelector('[data-action="build"]'), '缺少构建按钮');
-  }),
-
-  check('备份与恢复', async () => {
-    const view = await load('views/backup.js');
-    const node = mount();
-    await view.render(node, context(['backup']));
-    assert(node.querySelector('[data-action="export"]'), '缺少导出按钮');
   }),
 
   check('账号与安全', async () => {
