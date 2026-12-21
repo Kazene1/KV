@@ -77,3 +77,14 @@ def test_visit_beacon_and_dashboard(admin_client):
     assert visits["total"] == 1
     assert visits["items"][0]["path"] == path
     assert visits["items"][0]["ip_mask"].count("*") == 2
+
+
+def test_admin_redirect_keeps_public_scheme_and_shell_is_not_cacheable(admin_client):
+    response = admin_client.get("http://admin.example.com/admin", follow_redirects=False)
+    assert response.status_code == 307
+    assert response.headers["location"] == "/admin/"
+    for path in ("/", "/admin/", "/assets/js/app.js"):
+        response = admin_client.get(path)
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-store"
+    assert admin_client.get("/admin", headers={"Host": BLOG_HOST}).status_code == 404

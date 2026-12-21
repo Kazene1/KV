@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 from pathlib import Path
 from typing import Optional
 
@@ -19,6 +20,7 @@ from ...services import hugo
 router = APIRouter(tags=["admin-site"])
 
 HOST_RE = re.compile(r"^(?=.{1,253}$)([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$")
+_apply_lock = threading.Lock()
 APPLY_CMD = os.environ.get("KV_SITE_APPLY_CMD", "/usr/local/bin/kv-site-apply")
 
 
@@ -56,7 +58,7 @@ def _apply() -> dict:
             timeout=90,
             check=False,
         )
-    except subprocess.SubprocessError as exc:
+    except (OSError, subprocess.SubprocessError) as exc:
         return {"ok": False, "message": f"执行失败：{exc}"}
     message = (proc.stdout or proc.stderr or "").strip()[-800:]
     return {"ok": proc.returncode == 0, "message": message or "已执行"}
@@ -90,6 +92,11 @@ def preview_caddyfile() -> dict:
 
 @router.put("/site")
 def update_site(body: SiteBody) -> dict:
+    with _apply_lock:
+        return _update_site(body)
+
+
+def _update_site(body: SiteBody) -> dict:
     changes = {}
     if body.blog_host is not None:
         changes["blog_host"] = _clean_host(body.blog_host, "博客域名")
@@ -139,13 +146,17 @@ def update_site(body: SiteBody) -> dict:
 
     settings.save_config(**changes)
     applied = _apply()
-    hugo.build_async("site")
+    if applied["ok"]:
+        hugo.build_async("site")
+    else:
+        settings.save_config(**current.as_dict())
     return {"config": get_site(), "apply": applied}
 
 
 @router.post("/site/apply")
 def apply_site() -> dict:
-    return _apply()
+    with _apply_lock:
+        return _apply()
 
 
 @router.post("/site/build")
