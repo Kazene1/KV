@@ -246,3 +246,38 @@ def test_failed_deployment_prints_probe_error_and_saves_service_logs(tmp_path):
     assert "journal for caddy" not in result.stderr
     assert "journal for caddy" in log.read_text()
     assert "journal for kv.service" in log.read_text()
+
+
+def test_install_domain_prompt_rejects_stray_bracket_and_retries(tmp_path):
+    result = _run(
+        tmp_path / "install.log",
+        'KV_ASSUME_YES=0 BLOG_DOMAIN="" ADMIN_DOMAIN="" LE_EMAIL=ops@example.com; ask_domains; printf "blog=%s" "$BLOG_DOMAIN"',
+        stdin="]\nBLOG.Example.COM.\n\n\n",
+    )
+    assert result.returncode == 0, result.stderr
+    assert "域名格式不正确" in result.stderr
+    assert "blog=blog.example.com" in result.stdout
+
+
+def test_install_refuses_invalid_environment_domain_before_start(tmp_path):
+    result = _run(
+        tmp_path / "install.log", 'KV_ASSUME_YES=1 BLOG_DOMAIN="]"; ask_domains; echo should-not-start'
+    )
+    assert result.returncode != 0
+    assert "BLOG_DOMAIN 不是合法域名" in result.stderr
+    assert "should-not-start" not in result.stdout
+
+
+def test_reinstall_replaces_invalid_saved_domain(tmp_path):
+    (tmp_path / "config.json").write_text('{"blog_host":"]","admin_host":"admin-old.example.com"}')
+    result = _run(
+        tmp_path / "install.log",
+        f'''KV_HOME={shlex.quote(str(tmp_path))} KV_ALLOW_REINSTALL=1 BLOG_DOMAIN="" ADMIN_DOMAIN=""
+        public_ipv4() {{ echo 192.0.2.42; }}
+        resolve_domains
+        printf 'blog=%s admin=%s' "$BLOG_DOMAIN" "$ADMIN_DOMAIN"''',
+    )
+    assert result.returncode == 0, result.stderr
+    assert re.search(
+        r"blog=blog-[0-9a-f]{8}-192-0-2-42\.nip\.io admin=admin-old\.example\.com", result.stdout
+    )

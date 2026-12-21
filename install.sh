@@ -197,16 +197,53 @@ pkg_install() {
 }
 
 # ---------------------------------------------------------------- 交互
+valid_domain() {
+  local host="$1" label='[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?' LC_ALL=C
+  [[ ${#host} -le 253 && "$host" =~ ^($label\.)+[a-z]{2,63}$ ]]
+}
+
+check_domain_inputs() {
+  BLOG_DOMAIN="${BLOG_DOMAIN%.}"
+  ADMIN_DOMAIN="${ADMIN_DOMAIN%.}"
+  BLOG_DOMAIN="${BLOG_DOMAIN,,}"
+  ADMIN_DOMAIN="${ADMIN_DOMAIN,,}"
+  if [ -n "$BLOG_DOMAIN" ] && ! valid_domain "$BLOG_DOMAIN"; then
+    die "BLOG_DOMAIN 不是合法域名，请只填主机名，例如 blog.example.com，或留空自动生成"
+  fi
+  if [ -n "$ADMIN_DOMAIN" ] && ! valid_domain "$ADMIN_DOMAIN"; then
+    die "ADMIN_DOMAIN 不是合法域名，请只填主机名，例如 admin.example.com，或留空自动生成"
+  fi
+  if [ -n "$BLOG_DOMAIN" ] && [ "$BLOG_DOMAIN" = "$ADMIN_DOMAIN" ]; then
+    die "博客域名与后台域名不能相同"
+  fi
+}
+
+read_domain() {
+  local variable="$1" prompt="$2" host
+  while true; do
+    IFS=$' \t\r' read -r -p "$prompt" host || die "未收到域名输入"
+    host="${host%.}"
+    host="${host,,}"
+    if [ -z "$host" ] || valid_domain "$host"; then
+      printf -v "$variable" '%s' "$host"
+      return 0
+    fi
+    warn "域名格式不正确，请只输入主机名，或直接回车自动生成。" >&2
+  done
+}
+
 ask_domains() {
+  check_domain_inputs
   if [ "$KV_ASSUME_YES" = "1" ]; then
     return
   fi
   if [ -z "$BLOG_DOMAIN" ]; then
-    read -r -p "博客域名（留空自动生成随机 nip.io 域名）： " BLOG_DOMAIN || true
+    read_domain BLOG_DOMAIN "博客域名（留空自动生成随机 nip.io 域名）： "
   fi
   if [ -z "$ADMIN_DOMAIN" ]; then
-    read -r -p "后台域名（留空自动生成另一个随机 nip.io 域名）： " ADMIN_DOMAIN || true
+    read_domain ADMIN_DOMAIN "后台域名（留空自动生成另一个随机 nip.io 域名）： "
   fi
+  check_domain_inputs
   if [ -z "$LE_EMAIL" ]; then
     read -r -p "证书通知邮箱（可留空）： " LE_EMAIL || true
   fi
@@ -241,7 +278,7 @@ try:
 except (OSError, ValueError, AttributeError):
     host = None
 if isinstance(host, str):
-    print(host.strip())
+    print(host.strip().removesuffix(".").lower())
 PYCONFIG
 }
 
@@ -251,6 +288,15 @@ resolve_domains() {
   if [ "$KV_ALLOW_REINSTALL" = "1" ] && [ -f "${KV_HOME}/config.json" ]; then
     if [ -z "$BLOG_DOMAIN" ]; then BLOG_DOMAIN="$(saved_domain blog_host)"; fi
     if [ -z "$ADMIN_DOMAIN" ]; then ADMIN_DOMAIN="$(saved_domain admin_host)"; fi
+  fi
+  # Bad values from a previous installer must not be sent back to Caddy.
+  if [ -n "$BLOG_DOMAIN" ] && ! valid_domain "$BLOG_DOMAIN"; then
+    warn "旧博客域名无效，将重新生成"
+    BLOG_DOMAIN=""
+  fi
+  if [ -n "$ADMIN_DOMAIN" ] && ! valid_domain "$ADMIN_DOMAIN"; then
+    warn "旧后台域名无效，将重新生成"
+    ADMIN_DOMAIN=""
   fi
   if [ -z "$BLOG_DOMAIN" ] || [ -z "$ADMIN_DOMAIN" ]; then
     ip="$(public_ipv4 || true)"
