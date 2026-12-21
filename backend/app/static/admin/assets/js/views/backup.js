@@ -13,6 +13,7 @@ export async function render(container) {
         <div class="toolbar mt-3">
           <button class="btn" data-action="export">下载 JSON 备份</button>
           <button class="btn btn--ghost" data-action="snapshot">下载数据库快照</button>
+          <button class="btn btn--ghost" data-action="previous">下载最近的替换前快照</button>
         </div>
         <p class="card__note">数据库快照是完整 SQLite 文件（含账号哈希），请当作机密文件保管。</p>
       </div>
@@ -33,14 +34,14 @@ export async function render(container) {
         <div class="toolbar mt-3">
           <button class="btn" data-action="import" disabled>开始导入</button>
         </div>
-        <p class="card__note">导入完成后会自动重建 Hugo 站点。</p>
+        <p class="card__note">替换导入前会自动保存一份 SQLite 快照，仅保留最近一份。导入完成后会重建 Hugo 站点。</p>
       </div>
     </div>
 
     <div class="card mt-4">
       <div class="card__head"><h3>从 blog-l-ui 迁移</h3></div>
       <p class="small muted">如果旧站还在运行，可以在服务器上执行仓库里的
-        <span class="mono">python scripts/import_blog_l_ui.py --db /opt/myblog/data/blog.db</span>，
+        <span class="mono">python scripts/import-blog-l-ui.py --db /opt/myblog/data/blog.db</span>，
         直接把旧 SQLite 的文章、标签和评论导入当前数据库。</p>
     </div>`;
 
@@ -66,6 +67,10 @@ export async function render(container) {
     }
     if (action === 'snapshot') {
       download('/api/admin/backup/database');
+      return;
+    }
+    if (action === 'previous') {
+      download('/api/admin/backup/before-replace');
       return;
     }
     if (action === 'import') {

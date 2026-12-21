@@ -93,6 +93,9 @@ def import_payload(payload: Any, mode: str = "merge") -> Dict[str, int]:
     if not isinstance(comments_in, list) or len(comments_in) > MAX_ITEMS * 4:
         raise BackupError("备份里的评论数据不合法")
 
+    if mode == "replace":
+        save_pre_import_snapshot()
+
     imported_posts = imported_comments = 0
     with db.transaction() as conn:
         if mode == "replace":
@@ -171,18 +174,40 @@ def import_payload(payload: Any, mode: str = "merge") -> Dict[str, int]:
     return {"posts": imported_posts, "comments": imported_comments}
 
 
-def db_snapshot() -> Path:
-    """用 VACUUM INTO 生成一致性快照，返回临时文件路径（调用方负责删除）。"""
-    fd, name = tempfile.mkstemp(prefix="kv-backup-", suffix=".db")
-    os.close(fd)
-    Path(name).unlink(missing_ok=True)
+def pre_import_snapshot_path() -> Path:
+    return settings.DATA_DIR / "before-replace.db"
+
+
+def save_pre_import_snapshot() -> None:
+    """Retain one local recovery point and leave the previous one intact on failure."""
+    path = db_snapshot(directory=settings.DATA_DIR)
     try:
-        conn = sqlite3.connect(settings.DB_PATH)
-        try:
-            conn.execute("VACUUM INTO ?", (name,))
-        finally:
-            conn.close()
-    except Exception as exc:
-        Path(name).unlink(missing_ok=True)
-        raise BackupError(f"生成数据库快照失败：{exc}") from exc
-    return Path(name)
+        path.replace(pre_import_snapshot_path())
+    except OSError as exc:
+        raise BackupError("无法保存替换前快照，已中止导入") from exc
+    finally:
+        path.unlink(missing_ok=True)
+
+
+def db_snapshot(directory: Path | None = None) -> Path:
+    """Create a consistent SQLite snapshot; the caller owns the temporary file."""
+    path = None
+    try:
+        # A private directory keeps SQLite's output inaccessible before chmod.
+        with tempfile.TemporaryDirectory(prefix="kv-snapshot-", dir=directory) as scratch:
+            staging = Path(scratch) / "snapshot.db"
+            conn = sqlite3.connect(settings.DB_PATH)
+            try:
+                conn.execute("VACUUM INTO ?", (str(staging),))
+            finally:
+                conn.close()
+            staging.chmod(0o600)
+            fd, name = tempfile.mkstemp(prefix="kv-backup-", suffix=".db", dir=directory)
+            path = Path(name)
+            os.close(fd)
+            staging.replace(path)
+    except (OSError, sqlite3.Error) as exc:
+        if path is not None:
+            path.unlink(missing_ok=True)
+        raise BackupError("生成数据库快照失败") from exc
+    return path

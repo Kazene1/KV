@@ -3,3 +3,6 @@
 <link rel="stylesheet" href="{{ "assets/fonts/mono.css" | relURL }}">
 <link rel="stylesheet" href="{{ "assets/kv/typography.css" | relURL }}">
 <script src="{{ "assets/kv/footer-year.js" | relURL }}" defer></script>
+{{- if and .Site.Params.kv.visits_enabled (ne .Kind "404") }}
+<script src="{{ "assets/kv/beacon.js" | relURL }}" defer></script>
+{{- end }}

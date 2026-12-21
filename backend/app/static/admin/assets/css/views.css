@@ -337,3 +337,45 @@
   flex: 1 1 12rem;
   margin-bottom: 0;
 }
+
+/* Presentation editor and traffic overview share the existing card tokens. */
+.friend-editor {
+  padding: var(--kv-space-3);
+  margin-top: var(--kv-space-3);
+  border: 1px solid var(--kv-color-border);
+  border-radius: var(--kv-radius-md);
+}
+
+.friend-actions { margin-bottom: 0; }
+
+.traffic-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--kv-space-3);
+}
+
+.traffic-summary > div { display: grid; }
+
+.traffic-series {
+  display: grid;
+  gap: var(--kv-space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.traffic-series li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--kv-space-2);
+  align-items: center;
+  font-size: var(--kv-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.traffic-series meter {
+  width: 100%;
+  accent-color: var(--kv-color-accent);
+}
+
+.visitor-path { overflow-wrap: anywhere; }

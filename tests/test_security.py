@@ -52,13 +52,28 @@ def test_visit_beacon_and_dashboard(admin_client):
     post = admin_client.post(
         "/api/admin/posts", json={"title": "Visited", "content": "x", "status": "published"}
     ).json()
-    response = admin_client.post("/api/visit", json={"path": f"/posts/{post['slug']}/"})
+    path = f"/posts/{post['slug']}/"
+    assert admin_client.post("/api/visit", json={"path": path}).status_code == 204
+    assert admin_client.get("/api/admin/visits").json()["total"] == 0
+    assert (
+        admin_client.put("/api/admin/settings", json={"values": {"visits_enabled": True}}).status_code == 200
+    )
+
+    for headers in ({"Sec-GPC": "1"}, {"DNT": "1"}):
+        assert admin_client.post("/api/visit", json={"path": path}, headers=headers).status_code == 204
+    for ignored in ("/admin/", "/api/health", "//example.com/", "https://example.com/"):
+        assert admin_client.post("/api/visit", json={"path": ignored}).status_code == 204
+    assert admin_client.get("/api/admin/visits").json()["total"] == 0
+
+    response = admin_client.post("/api/visit", json={"path": f"{path}?secret=never-store#hash"})
     assert response.status_code == 204
+    assert admin_client.post("/api/visit", json={"path": path}).status_code == 204
 
     dashboard = admin_client.get("/api/admin/dashboard").json()
     assert dashboard["visits"]["today"] >= 1
     assert any(path["path"].startswith("/posts/") for path in dashboard["visits"]["top_paths"])
 
     visits = admin_client.get("/api/admin/visits").json()
-    assert visits["total"] >= 1
+    assert visits["total"] == 1
+    assert visits["items"][0]["path"] == path
     assert visits["items"][0]["ip_mask"].count("*") == 2

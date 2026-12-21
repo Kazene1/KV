@@ -63,12 +63,16 @@ def app_module():
 
 
 @pytest.fixture()
-def client():
+def client(monkeypatch):
     from fastapi.testclient import TestClient
 
     from app import db, settings
     from app.core import limits, sessions
     from app.main import create_app
+    from app.services import hugo
+
+    # Tests that inspect static output build synchronously; no worker may rewrite it concurrently.
+    monkeypatch.setattr(hugo, "build_async", lambda _trigger: None)
 
     # 每个测试都从干净的数据库与文件开始。
     db.init_db()
@@ -91,7 +95,17 @@ def client():
     shutil.rmtree(media_dir, ignore_errors=True)
     media_dir.mkdir(parents=True)
     shutil.rmtree(settings.THUMBS_DIR, ignore_errors=True)
-    settings.save_config(setup_token=SETUP_TOKEN, blog_host=BLOG_HOST, admin_host=ADMIN_HOST, https=True)
+    settings.save_config(
+        setup_token=SETUP_TOKEN,
+        blog_host=BLOG_HOST,
+        admin_host=ADMIN_HOST,
+        https=True,
+        tls_mode="auto",
+        blog_origin_tls="inherit",
+        admin_origin_tls="inherit",
+        blog_origin_port=0,
+        admin_origin_port=0,
+    )
 
     test_app = create_app()
     with TestClient(test_app, base_url=f"https://{ADMIN_HOST}", client=("127.0.0.1", 50000)) as test_client:

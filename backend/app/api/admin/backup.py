@@ -26,11 +26,11 @@ def export_backup() -> Response:
 
 
 @router.post("/backup/import")
-async def import_backup(
+def import_backup(
     file: UploadFile = File(...),
     mode: str = Query(default="merge", pattern="^(merge|replace)$"),
 ) -> dict:
-    raw = await file.read(MAX_IMPORT_BYTES + 1)
+    raw = file.file.read(MAX_IMPORT_BYTES + 1)
     if len(raw) > MAX_IMPORT_BYTES:
         raise HTTPException(status_code=413, detail="备份文件过大（上限 32 MB）")
     try:
@@ -55,3 +55,11 @@ def download_database() -> FileResponse:
         filename="kv.db",
         background=BackgroundTask(path.unlink, missing_ok=True),
     )
+
+
+@router.get("/backup/before-replace")
+def download_pre_import_snapshot() -> FileResponse:
+    path = backup.pre_import_snapshot_path()
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="还没有替换导入前的数据库快照")
+    return FileResponse(path, media_type="application/octet-stream", filename="kv-before-replace.db")

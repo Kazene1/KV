@@ -40,27 +40,37 @@ ADMIN_CSP = (
 )
 
 
-def _site_address(host: str, https: bool) -> str:
+def _site_address(host: str, https: bool, port: int = 0) -> str:
     if not host:
         return ":8080"
+    if port:
+        return f"{'https' if https else 'http'}://{host}:{port}"
     return host if https else f"http://{host}"
 
 
-def _tls_line(cfg: settings.InstallConfig) -> str:
-    if not cfg.https:
+def origin_config(cfg: settings.InstallConfig, role: str) -> tuple[bool, str]:
+    mode = cfg.blog_origin_tls if role == "blog" else cfg.admin_origin_tls
+    return (cfg.https, cfg.tls_mode) if mode == "inherit" else (mode != "off", mode)
+
+
+def _tls_line(cfg: settings.InstallConfig, role: str) -> str:
+    https, mode = origin_config(cfg, role)
+    if not https or mode == "off":
         return ""
-    if cfg.tls_mode == "internal":
+    if mode == "internal":
         return "\ttls internal\n"
-    if cfg.tls_mode == "off":
-        return ""
-    email = f" {cfg.email}" if cfg.email else ""
-    return f"\ttls{email}\n" if email else ""
+    if mode == "origin":
+        # Paths are fixed, root-provisioned, and outside the application tree.
+        return f"\ttls /etc/caddy/origin/{role}.crt /etc/caddy/origin/{role}.key\n"
+    return f"\ttls {cfg.email}\n" if cfg.email else ""
 
 
 def _blog_block(cfg: settings.InstallConfig, public_dir: Path, separate_admin: bool) -> str:
     upstream = f"127.0.0.1:{cfg.app_port}"
-    lines: List[str] = [f"{_site_address(cfg.blog_host, cfg.https)} {{"]
-    tls = _tls_line(cfg)
+    lines: List[str] = [
+        f"{_site_address(cfg.blog_host, origin_config(cfg, 'blog')[0], cfg.blog_origin_port)} {{"
+    ]
+    tls = _tls_line(cfg, "blog")
     if tls:
         lines.append(tls.rstrip("\n"))
     lines.append(f"\troot * {public_dir}")
@@ -79,7 +89,7 @@ def _blog_block(cfg: settings.InstallConfig, public_dir: Path, separate_admin: b
     lines.append("\t@mutableAssets path /assets/js/data/* /sw.min.js /app.min.js")
     lines.append('\theader @mutableAssets Cache-Control "no-cache"')
     lines.append('\theader /js/dist/* Cache-Control "public, max-age=604800, immutable"')
-    if cfg.https and cfg.tls_mode != "off":
+    if cfg.https:
         lines.append('\theader Strict-Transport-Security "max-age=31536000; includeSubDomains"')
     lines.append("\tlog {\n\t\toutput stderr\n\t\tformat console\n\t}")
     lines.append("}")
@@ -88,14 +98,14 @@ def _blog_block(cfg: settings.InstallConfig, public_dir: Path, separate_admin: b
 
 def _admin_block(cfg: settings.InstallConfig) -> str:
     upstream = f"127.0.0.1:{cfg.app_port}"
-    lines = [f"{_site_address(cfg.admin_host, cfg.https)} {{"]
-    tls = _tls_line(cfg)
+    lines = [f"{_site_address(cfg.admin_host, origin_config(cfg, 'admin')[0], cfg.admin_origin_port)} {{"]
+    tls = _tls_line(cfg, "admin")
     if tls:
         lines.append(tls.rstrip("\n"))
     lines.append(f"\treverse_proxy {upstream}")
     lines.append(SECURITY_HEADERS)
     lines.append(f'\theader Content-Security-Policy "{ADMIN_CSP}"')
-    if cfg.https and cfg.tls_mode != "off":
+    if cfg.https:
         lines.append('\theader Strict-Transport-Security "max-age=31536000; includeSubDomains"')
     lines.append("}")
     return "\n".join(lines)

@@ -243,3 +243,78 @@ def test_taxonomy_title_and_mode_label_use_configured_language(
     assert f"<html lang={html_lang}>" in page
     assert f"<h1 class=dynamic-title>{categories}</h1>" in page
     assert mode_hint in page
+
+
+def test_replace_saves_previous_database(admin_client, tmp_path, monkeypatch):
+    import sqlite3
+
+    from app import settings
+
+    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
+    url = "/api/admin/backup/before-replace"
+    assert admin_client.get(url).status_code == 404
+    _seed(admin_client)
+    payload = {"format": "kv-backup", "version": 1, "posts": []}
+    response = admin_client.post(
+        "/api/admin/backup/import?mode=replace",
+        files={"file": ("backup.json", json.dumps(payload), "application/json")},
+    )
+    assert response.status_code == 200, response.text
+    assert admin_client.get("/api/admin/posts").json()["total"] == 0
+    snapshot = admin_client.get(url)
+    assert snapshot.status_code == 200
+    path = tmp_path / "before-replace.db"
+    assert snapshot.content == path.read_bytes()
+    assert path.stat().st_mode & 0o777 == 0o600
+    with sqlite3.connect(path) as conn:
+        assert conn.execute("SELECT title FROM posts ORDER BY title").fetchall() == [("Alpha",), ("Beta",)]
+
+
+def test_replace_is_aborted_if_snapshot_fails(admin_client, monkeypatch):
+    from app.services import backup
+
+    def fail():
+        raise backup.BackupError("无法保存替换前快照，已中止导入")
+
+    _seed(admin_client)
+    monkeypatch.setattr(backup, "save_pre_import_snapshot", fail)
+    payload = {"format": "kv-backup", "version": 1, "posts": []}
+    response = admin_client.post(
+        "/api/admin/backup/import?mode=replace",
+        files={"file": ("backup.json", json.dumps(payload), "application/json")},
+    )
+    assert response.status_code == 400
+    assert admin_client.get("/api/admin/posts").json()["total"] == 2
+
+
+def test_independent_cloudflare_origins(admin_client, monkeypatch):
+    from app.api.admin import site
+    from app.deploy import caddy
+
+    monkeypatch.setattr(site, "_apply", lambda: {"ok": True})
+    response = admin_client.put(
+        "/api/admin/site",
+        json={
+            "blog_host": "blog.example.com",
+            "admin_host": "admin.example.com",
+            "https": True,
+            "blog_origin_tls": "off",
+            "admin_origin_tls": "origin",
+            "blog_origin_port": 8081,
+            "admin_origin_port": 8443,
+        },
+    )
+    assert response.status_code == 200, response.text
+    cfg = response.json()["config"]
+    assert cfg["blog_url"] == "https://blog.example.com"
+    assert cfg["admin_url"] == "https://admin.example.com"
+    text = caddy.render()
+    blog, admin = text.split("\nhttps://admin.example.com:8443 {", 1)
+    assert "http://blog.example.com:8081 {" in blog
+    assert "\ttls " not in blog
+    assert "tls /etc/caddy/origin/admin.crt /etc/caddy/origin/admin.key" in admin
+    assert admin_client.put("/api/admin/site", json={"blog_origin_tls": "bad"}).status_code == 400
+    assert (
+        admin_client.put("/api/admin/site", json={"admin_host": "", "admin_origin_tls": "origin"}).status_code
+        == 400
+    )

@@ -338,6 +338,23 @@ data = {
     "email": email,
     "setup_token": token,
 }
+# Keep independent origin settings on reinstall when their host is unchanged.
+try:
+    with open(path, encoding="utf-8") as fh:
+        previous = json.load(fh)
+except (OSError, ValueError):
+    previous = {}
+if isinstance(previous, dict) and https == "1":
+    for role in ("blog", "admin"):
+        host_key, tls_key = f"{role}_host", f"{role}_origin_tls"
+        if data[host_key] and data[host_key] == previous.get(host_key):
+            mode = previous.get(tls_key)
+            if mode in ("inherit", "auto", "internal", "origin", "off"):
+                data[tls_key] = mode
+            port_key = f"{role}_origin_port"
+            origin_port = previous.get(port_key)
+            if type(origin_port) is int and 0 <= origin_port <= 65535:
+                data[port_key] = origin_port
 with open(path, "w", encoding="utf-8") as fh:
     json.dump(data, fh, ensure_ascii=False, indent=2)
     fh.write("\n")
