@@ -41,6 +41,8 @@ KV_SRC="${KV_SRC:-$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || pw
 KV_REPO_BRANCH="${KV_REPO_BRANCH:-main}"
 KV_REPO_TARBALL="${KV_REPO_TARBALL:-https://codeload.github.com/Kazene1/KV/tar.gz/refs/heads/${KV_REPO_BRANCH}}"
 SOURCE_TMP=""
+SOURCE_PID=""
+APT_INDEX_READY=0
 INSTALL_LOG=""
 KV_VERBOSE="${KV_VERBOSE:-0}"
 CADDY_OK=1
@@ -165,10 +167,25 @@ detect_os() {
   esac
 }
 
+refresh_apt_index() {
+  if [ "$APT_INDEX_READY" = 0 ]; then
+    DEBIAN_FRONTEND=noninteractive run_logged apt-get update -qq
+    APT_INDEX_READY=1
+  fi
+}
+
 pkg_install() {
   if [ "$PKG" = apt ]; then
-    DEBIAN_FRONTEND=noninteractive run_logged apt-get update -qq
-    DEBIAN_FRONTEND=noninteractive run_logged apt-get install -y -qq "$@"
+    local pkg
+    local -a missing=()
+    for pkg in "$@"; do
+      if [ "$(dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null || true)" != "install ok installed" ]; then
+        missing+=("$pkg")
+      fi
+    done
+    if [ "${#missing[@]}" = 0 ]; then return 0; fi
+    refresh_apt_index
+    DEBIAN_FRONTEND=noninteractive run_logged apt-get install -y -qq "${missing[@]}"
   else
     run_logged dnf install -y -q "$@"
   fi
@@ -194,8 +211,14 @@ ask_domains() {
   echo "  安装目录：${KV_HOME}"
   echo "  博客域名：${BLOG_DOMAIN:-（自动探测）}"
   echo "  后台域名：${ADMIN_DOMAIN:-（与博客同域 /admin/）}"
-  read -r -p "确认开始安装？[y/N] " reply
-  case "$reply" in y|Y|yes|YES) ;; *) die "已取消" ;; esac
+  local reply
+  # Keep EOF distinct from an intentional blank answer (Enter).
+  IFS=$' \t\r' read -r -p "确认开始安装？[Y/n] " reply || die "未收到安装确认（可使用 KV_ASSUME_YES=1 跳过）"
+  case "${reply,,}" in
+    ""|y|yes) return 0 ;;
+    n|no) die "已取消" ;;
+    *) die "无法识别确认输入，请输入 y 或 n（回车默认 y）" ;;
+  esac
 }
 
 public_ipv4() {
@@ -244,8 +267,8 @@ install_caddy() {
         | run_logged gpg --batch --yes --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
       curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' \
         > /etc/apt/sources.list.d/caddy-stable.list
-      DEBIAN_FRONTEND=noninteractive run_logged apt-get update -qq
-      DEBIAN_FRONTEND=noninteractive run_logged apt-get install -y -qq caddy
+      APT_INDEX_READY=0  # The official Caddy repository was just added.
+      pkg_install caddy
     else
       run_logged dnf install -y -q 'dnf-command(copr)'
       run_logged dnf copr enable -y -q @caddy/caddy
@@ -263,14 +286,44 @@ install_caddy() {
 }
 
 # ---------------------------------------------------------------- 应用文件
+prefetch_source() {
+  if [ -f "${KV_SRC}/backend/app/main.py" ]; then return 0; fi
+  if ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1; then return 0; fi
+  SOURCE_TMP="$(mktemp -d)"
+  (
+    if command -v curl >/dev/null 2>&1; then
+      exec curl -fsSL --connect-timeout 10 --max-time 120 "$KV_REPO_TARBALL" -o "${SOURCE_TMP}/kv.tar.gz"
+    else
+      exec wget -q --timeout=20 --tries=2 -O "${SOURCE_TMP}/kv.tar.gz" "$KV_REPO_TARBALL"
+    fi
+  ) >> "$INSTALL_LOG" 2>&1 &
+  SOURCE_PID=$!
+}
+
+cleanup_install() {
+  progress_stop
+  if [ -n "$SOURCE_PID" ]; then
+    kill "$SOURCE_PID" 2>/dev/null || true
+    wait "$SOURCE_PID" 2>/dev/null || true
+  fi
+  if [ -n "$SOURCE_TMP" ]; then rm -rf -- "$SOURCE_TMP"; fi
+}
+
 fetch_source() {
   if [ -f "${KV_SRC}/backend/app/main.py" ]; then
     SRC_DIR="$KV_SRC"
     return
   fi
-  SOURCE_TMP="$(mktemp -d)"
-  http_download "$KV_REPO_TARBALL" "${SOURCE_TMP}/kv.tar.gz" \
-    || die "源码下载失败：${KV_REPO_TARBALL}（检查网络，或用 KV_SRC 指定本地源码目录）"
+  local ready=0
+  if [ -n "$SOURCE_PID" ]; then
+    if wait "$SOURCE_PID"; then ready=1; fi
+    SOURCE_PID=""
+  fi
+  if [ "$ready" = 0 ]; then
+    if [ -z "$SOURCE_TMP" ]; then SOURCE_TMP="$(mktemp -d)"; fi
+    http_download "$KV_REPO_TARBALL" "${SOURCE_TMP}/kv.tar.gz" \
+      || die "源码下载失败：${KV_REPO_TARBALL}（检查网络，或用 KV_SRC 指定本地源码目录）"
+  fi
   tar -xzf "${SOURCE_TMP}/kv.tar.gz" -C "$SOURCE_TMP"
   SRC_DIR="$(find "$SOURCE_TMP" -maxdepth 2 -name backend -type d -printf '%h\n' | head -1)"
   [ -n "$SRC_DIR" ] || die "源码包结构异常"
@@ -304,20 +357,15 @@ create_user() {
 }
 
 setup_python_env() {
+  local -a requirements=(-r "${KV_HOME}/backend/requirements.txt")
+  if ! command -v hugo >/dev/null 2>&1; then
+    requirements+=("hugo==${KV_HUGO_VERSION}")
+  fi
   [ -x "${KV_HOME}/.venv/bin/python" ] || python3 -m venv "${KV_HOME}/.venv"
-  run_logged "${KV_HOME}/.venv/bin/pip" install -q --upgrade pip
-  run_logged "${KV_HOME}/.venv/bin/pip" install -q -r "${KV_HOME}/backend/requirements.txt"
-  chown -R "$KV_USER:$KV_GROUP" "${KV_HOME}/.venv"
-}
-
-setup_hugo() {
-  if command -v hugo >/dev/null 2>&1; then
-    return
+  run_logged "${KV_HOME}/.venv/bin/python" -m pip --disable-pip-version-check install -q "${requirements[@]}"
+  if ! command -v hugo >/dev/null 2>&1; then
+    "${KV_HOME}/.venv/bin/hugo" version >/dev/null || die "Hugo 无法执行"
   fi
-  if ! run_logged "${KV_HOME}/.venv/bin/pip" install -q "hugo==${KV_HUGO_VERSION}"; then
-    die "Hugo 安装失败：请手动安装 Hugo extended >= 0.150 后重跑（或设置 KV_HUGO_VERSION）"
-  fi
-  "${KV_HOME}/.venv/bin/hugo" version >/dev/null || die "Hugo 无法执行"
   chown -R "$KV_USER:$KV_GROUP" "${KV_HOME}/.venv"
 }
 
@@ -440,18 +488,18 @@ main() {
   detect_os
   ask_domains
   INSTALL_LOG="$(mktemp /var/log/kv-install.XXXXXX.log)"
-  stage_begin 1 "安装系统依赖"
+  stage_begin 1 "安装系统依赖并预取源码"
+  prefetch_source
   install_deps
   stage_end
   resolve_domains
-  stage_begin 2 "部署 KV 程序与 Python 环境"
+  stage_begin 2 "部署 KV、Python 依赖与 Hugo"
   create_user
   fetch_source
   sync_files
   setup_python_env
   stage_end
-  stage_begin 3 "准备 Hugo 与系统服务"
-  setup_hugo
+  stage_begin 3 "配置系统服务"
   write_config
   install_service
   install_sudo_rule
@@ -474,7 +522,7 @@ main() {
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
-  trap 'progress_stop; if [ -n "$SOURCE_TMP" ]; then rm -rf -- "$SOURCE_TMP"; fi' EXIT
+  trap cleanup_install EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM
   main "$@"
