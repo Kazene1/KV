@@ -54,7 +54,7 @@ sudo kv reset-password --username admin
 
 ## 域名 / HTTPS 变更
 
-后台「站点设置 → 域名与访问」保存后会：
+后台「域名与访问」保存后会：
 
 1. 写入 `/opt/kv/config.json`
 2. 通过 `sudo /usr/local/bin/kv-site-apply` 重新生成 `/etc/caddy/Caddyfile` 并 `reload`
@@ -94,7 +94,6 @@ kv build                     # 前台跑一次构建，直接打印 hugo 输出
 | 图片 404 | 媒体文件被删或权限异常：`ls -l /opt/kv/data/media/`，属主应为 `kv:kv` |
 | 登录一直 429 | 登录限流 8 次/5 分钟（IP+用户名）；等窗口过去或重启服务 |
 | 安装时「Caddy 配置应用失败 / reload 失败」 | 先看 `journalctl -u caddy -n 50`：常见是 80/443 被别的程序占用、`/var/log/caddy` 不可写、或机器根本不是 systemd（容器）。修好后 `sudo kv-site-apply` 重试，不必重跑安装；安装脚本会在结尾给出本次日志路径 |
-| 访客统计不增长 |  前台脚本被广告插件拦截（广告插件）、或 `localStorage.kv-no-track=1` |
 
 ## 安装日志与 Caddy 故障
 
@@ -152,7 +151,7 @@ server {
 ```
 
 注意：应用只信任来自 `127.0.0.1` 的 `X-Forwarded-For`；反代不在本机时要给 uvicorn 加
-`--forwarded-allow-ips`，否则访客 IP 会变成反代地址。
+`--forwarded-allow-ips`，否则登录审计会记录反代地址。
 
 ## 资源与限额
 
@@ -161,13 +160,11 @@ server {
 | 请求体上限 | 20 MB | `middleware/limits.py` |
 | 单张图片 | 15 MB | `core/images.py` |
 | 登录限流 | 8 次 / 5 分钟 | `services/auth.py` |
-| 打点限流 | 30 次 / 分钟 / IP，同页 30 秒去重 | `api/public/stats.py` |
-| 访客记录保留 | 90 天（可在设置里 7–730 调整） | `services/stats.py` |
 | 构建超时 | 180 秒 | `services/hugo.py` |
 
 ## Cloudflare 双域名独立回源
 
-到后台「站点设置 → 域名与访问」填写两个不同的域名，分别选择「博客回源 TLS」和「后台回源 TLS」。升级前的配置默认选择「沿用默认配置」，不会改变现有监听方式。同域部署时后台与博客共用回源，不能独立设置。开启 Cloudflare 边缘 HTTPS 时，「对外站点使用 HTTPS」应保持勾选，哪怕某个源站使用 HTTP。
+到后台「域名与访问」填写两个不同的域名，分别选择「博客回源 TLS」和「后台回源 TLS」。升级前的配置默认选择「沿用默认配置」，不会改变现有监听方式。同域部署时后台与博客共用回源，不能独立设置。开启 Cloudflare 边缘 HTTPS 时，「对外站点使用 HTTPS」应保持勾选，哪怕某个源站使用 HTTP。
 
 推荐两个域名都在 Cloudflare 使用 **Full (strict)**。每个域名的 Caddy 证书可以不同：例如博客使用自动公共证书，后台使用 Cloudflare Origin CA。Origin CA 只供 Cloudflare 回源验证，浏览器直连不会信任它。在 Cloudflare 生成包含对应域名的证书后，在 VPS 上安装 PEM 证书和私钥（以下以后台为例）：
 
@@ -179,12 +176,10 @@ sudo install -m 0640 -o root -g caddy ./admin-key.pem /etc/caddy/origin/admin.ke
 
 博客使用 `blog.crt` 和 `blog.key`，权限相同。不要把私钥放进仓库或交给后台。证书部署完成后再在 KV 后台选择对应域名的「Cloudflare Origin CA」并保存应用；更新证书后可点「仅重新应用 Caddy 配置」。
 
-「域名与访问」仅修改本机；另一个「Cloudflare CDN」页签可以显式写入 Cloudflare。同一 Cloudflare Zone 的两个主机名默认共享 Zone 的 SSL/TLS 模式；如果确实要混用不同边缘模式，需确认 Cloudflare 支持相应的按主机名规则，或分属不同 Zone。不要为了一个 HTTP 回源域名把整个 Zone 降为 Flexible，也不要让 Flexible 回源访问强制跳转 HTTPS 的源站，否则可能发生重定向循环。
+「域名与访问」仅修改本机；DNS、代理与 Zone 级选项请在 Cloudflare 控制台管理。同一 Cloudflare Zone 的两个主机名默认共享 Zone 的 SSL/TLS 模式；如果确实要混用不同边缘模式，需确认 Cloudflare 支持相应的按主机名规则，或分属不同 Zone。不要为了一个 HTTP 回源域名把整个 Zone 降为 Flexible，也不要让 Flexible 回源访问强制跳转 HTTPS 的源站，否则可能发生重定向循环。
 
 
-到「站点设置 → Cloudflare CDN」验证并保存仅授权目标 Zone 的 API Token：至少需 Zone Read、DNS Edit；管理 SSL/TLS 和「始终使用 HTTPS」需 Zone Settings Edit；读取 Origin Rules 需要相应读取权限。Token 仅保存在本机 `data/cloudflare-token`（0600）。逐个域名点击「检测此域名」检查 Zone、DNS 记录和回源规则，然后仅勾选需要绑定的域名，填写各自的 A/AAAA/CNAME 目标并确认。公网 IP 探测只提供出口 IP，NAT 环境需自行核对真正可入站的地址。
-
-非默认回源端口先在「域名与访问」配置 Caddy，再在 Cloudflare 编辑对应 Origin Rule，并放行该端口；KV 会读取规则用于诊断，不会替你创建或覆盖规则。多个同名 A/AAAA/CNAME 记录不会被自动删除或随意覆盖，需要先到 Cloudflare 确认。多项远程修改不是原子操作：如果结果显示部分失败，应先检测当前状态，再重试失败项。不要给后台域名配置 Cloudflare Cache Everything。
+非默认回源端口先在「域名与访问」配置 Caddy，再到 Cloudflare 编辑对应的 Origin Rule，并放行该端口。不要给后台域名配置 Cloudflare Cache Everything。如果此前给 KV 配置过 Cloudflare API Token，可在 Cloudflare 控制台撤销旧 Token；升级不会自动修改远程配置。
 
 ### 安装加速
 

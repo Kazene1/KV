@@ -110,7 +110,7 @@ def test_account_management(admin_client):
 
 
 def test_protected_endpoints_require_login(client):
-    for path in ("/api/admin/posts", "/api/admin/dashboard", "/api/admin/settings"):
+    for path in ("/api/admin/posts", "/api/admin/dashboard", "/api/admin/site"):
         assert client.get(path).status_code == 401
 
 

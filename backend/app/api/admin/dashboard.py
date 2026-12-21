@@ -5,14 +5,11 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from ... import __version__
-from ...services import hugo, stats
+from ...services import hugo, media, posts
 
 router = APIRouter(tags=["admin-dashboard"])
 
 
 @router.get("/dashboard")
 def dashboard() -> dict:
-    data = stats.dashboard()
-    data["build"] = hugo.status()
-    data["version"] = __version__
-    return data
+    return {"posts": posts.counts(), "media": media.usage(), "build": hugo.status(), "version": __version__}

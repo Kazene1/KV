@@ -145,7 +145,7 @@ const CASES = [
     await view.render(node, context(['dashboard']));
     assert(node.querySelector('.grid-cards .stat'), '缺少统计卡片');
     assert(node.querySelector('.dashboard-start .btn[href="#/editor"]'), '缺少写新文章入口');
-    assert(node.querySelector('a[href="#/settings/build"]'), '缺少构建详情入口');
+    assert(!node.querySelector('a[href="#/settings/build"]'), '不应保留已移除的构建页面入口');
     assert(!node.querySelector('.chart, [data-action="build"]'), '保留了重复构建按钮或访客图表');
   }),
 
@@ -185,54 +185,19 @@ const CASES = [
     assert(response.ok, '后台入口不可访问');
     const { document: page } = new JSDOM(await response.text()).window;
     const routes = [...page.querySelectorAll('#nav [data-route]')].map((link) => link.dataset.route);
-    assert(routes.join(',') === 'dashboard,posts,media,settings,visitors,account', `导航不匹配：${routes}`);
+    assert(routes.join(',') === 'dashboard,posts,media,settings,account', `导航不匹配：${routes}`);
     assert(page.querySelectorAll('a[aria-label="打开博客"]').length === 1, '打开博客入口重复');
-  }),
-
-  check('访问统计、记录筛选与封禁表单', async () => {
-    const view = await load('views/visitors.js');
-    const node = mount();
-    await view.render(node, context(['visitors']));
-    assert(node.querySelector('#visit-settings [name="enabled"]'), '缺少统计开关');
-    assert(node.querySelectorAll('.traffic-series meter').length === 14, '缺少统计序列');
-    assert(node.querySelector('#visit-results').textContent.trim(), '未渲染访问记录');
-    assert(node.querySelector('#ban-form [name="cidr"]'), '缺少封禁表单');
-  }),
-
-  check('设置：内容面板 + Tab 切换', async () => {
-    const view = await load('views/settings.js');
-    const node = mount();
-    let navigated = '';
-    await view.render(node, context(['settings'], { navigate: (hash) => (navigated = hash) }));
-    assert(node.querySelector('#site-form'), '缺少站点表单');
-    assert(node.querySelector('.form-section'), '表单没有分组');
-    node.querySelector('[data-tab="domain"]').click();
-    assert(navigated === '#/settings/domain', `Tab 没触发路由：${navigated}`);
   }),
 
   check('设置：域名面板', async () => {
     const view = await load('views/settings.js');
     const node = mount();
     await view.render(node, context(['settings', 'domain']));
+    assert(!node.querySelector('[role=tablist]'), '域名页不应再有其他设置标签');
     assert(node.querySelector('#domain-form'), '缺少域名表单');
     assert(node.querySelector('#tls_mode'), '缺少 TLS 选项');
     assert(node.querySelector('#blog_origin_tls'), '缺少博客回源 TLS');
     assert(node.querySelector('#admin_origin_tls'), '缺少后台回源 TLS');
-  }),
-
-  check('设置：Cloudflare CDN 面板', async () => {
-    const view = await load('views/settings.js');
-    const node = mount();
-    await view.render(node, context(['settings', 'cloudflare']));
-    assert(node.querySelector('#cf-token [type="password"]'), '缺少 Token 输入');
-    assert(node.querySelector('#cf-bind [data-detect-ip]'), '缺少公网 IP 探测入口');
-  }),
-
-  check('设置：构建面板 + 触发构建', async () => {
-    const view = await load('views/settings.js');
-    const node = mount();
-    await view.render(node, context(['settings', 'build']));
-    assert(node.querySelector('[data-action="build"]'), '缺少构建按钮');
   }),
 
   check('账号与安全', async () => {

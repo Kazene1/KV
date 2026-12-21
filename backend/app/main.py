@@ -21,12 +21,11 @@ from . import __version__, db, settings
 from .api import admin, public
 from .core import sessions
 from .middleware import (
-    BanGuardMiddleware,
     BodyLimitMiddleware,
     HostGuardMiddleware,
     SecurityHeadersMiddleware,
 )
-from .services import hugo, stats
+from .services import hugo
 
 log = logging.getLogger("kv")
 ADMIN_STATIC_DIR = Path(__file__).with_name("static") / "admin"
@@ -35,7 +34,6 @@ MAINTENANCE_SECONDS = 6 * 3600
 
 def _run_maintenance() -> None:
     sessions.prune()
-    stats.prune_visits()
 
 
 async def _maintenance_loop() -> None:
@@ -72,9 +70,8 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # 后添加的在外层：安全头最外，其次是请求体上限、封禁、主机守卫。
+    # 后添加的在外层：安全头最外，其次是请求体上限、主机守卫。
     app.add_middleware(HostGuardMiddleware)
-    app.add_middleware(BanGuardMiddleware)
     app.add_middleware(BodyLimitMiddleware)
     app.add_middleware(SecurityHeadersMiddleware)
 

@@ -10,7 +10,6 @@
 默认只读取旧库（以只读方式打开），不修改旧站。迁移范围：
 
 * posts（含标签、置顶、发布状态）→ posts + post_tags
-* 站点标题等文本设置需要到后台「站点设置」里重新填
 
 不迁移：媒体二进制（旧站可能在 Telegram 或 data/localmedia）、管理员账号与密码、
 访客日志、IP 封禁。文章里引用旧 ``/media/<id>`` 的地址需要重新上传图片后替换。
@@ -103,7 +102,7 @@ def main() -> int:
         posts_imported += 1
 
     print(f"完成：导入 {posts_imported} 篇内容，跳过 {skipped} 篇同名文章。")
-    print("接下来：后台 → 设置 → 保存并重新构建；并把文章里的旧图片地址换成 /media/<新编号>。")
+    print("接下来：在 VPS 执行 sudo kv build；并把文章里的旧图片地址换成 /media/<新编号>。")
     return 0
 
 

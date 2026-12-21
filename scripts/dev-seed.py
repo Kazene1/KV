@@ -84,7 +84,7 @@ def create_app() -> FastAPI:
         "kind": "page",
         "status": "published",
         "summary": "站点说明",
-        "content": "这是一个 KV 演示站点：写作在后台，前台是 Chirpy 主题的静态页。\n\n评论与访客统计仍然走后端接口。\n",
+        "content": "这是一个 KV 演示站点：写作在后台，前台是 Chirpy 主题的静态页。\n",
     },
 ]
 
@@ -93,13 +93,6 @@ SETTINGS = {
     "subtitle": "FastAPI 写作后台 + Chirpy 静态站点",
     "description": "用 KV 管理文章，发布时自动构建成 Hugo（Chirpy）静态站。",
     "author": "KV",
-    "email": "hi@example.com",
-    "lang": "zh-CN",
-    "timezone": "Asia/Shanghai",
-    "footer_text": "© :year :author",
-    "comments_enabled": True,
-    "comments_review": False,
-    "social_links": [{"name": "GitHub", "url": "https://github.com/Kazene1/KV"}],
 }
 
 
