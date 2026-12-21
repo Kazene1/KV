@@ -43,6 +43,9 @@
 <p class="kv-announcement border rounded-3 p-3 mb-3 text-break">{{ . }}</p>
 {{- end }}
 <div id="post-list" class="flex-grow-1 px-xl-1">
+  {{- if not $all }}
+  <p class="text-muted">{{ i18n "kv_no_posts" }}</p>
+  {{- end }}
   {{- range $i, $p := $posts }}
   {{ partial "post-card.html" (dict "page" $p "priority" (eq $i 0)) }}
   {{- end }}

@@ -10,7 +10,7 @@ sudo bash install.sh
 
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
-| `BLOG_DOMAIN` / `ADMIN_DOMAIN` | 空 | 留空自动用 `<公网IP>.nip.io` / `admin.<博客域名>` |
+| `BLOG_DOMAIN` / `ADMIN_DOMAIN` | 空 | 新装时留空，各自生成 `blog-<随机串>-<公网IPv4>.nip.io` / `admin-<随机串>-<公网IPv4>.nip.io`（IP 中的点用连字符表示）；升级默认沿用已配置的域名 |
 | `LE_EMAIL` | 空 | Let's Encrypt 通知邮箱 |
 | `KV_HOME` | `/opt/kv` | 安装目录（程序、站点、数据都在这里） |
 | `KV_PORT` | `8080` | 后端端口，只监听 127.0.0.1 |
@@ -203,3 +203,7 @@ sudo install -m 0640 -o root -g caddy ./admin-key.pem /etc/caddy/origin/admin.ke
 ### 安装加速
 
 远程安装会在安装系统依赖的同时预取源码；本机已有源码则不下载，预取失败会在正式需要源码时重试。Debian/Ubuntu 只安装缺少的软件包，同一次安装复用 APT 索引，新增 Caddy 仓库后才重新刷新。Python 依赖与缺少的 Hugo 合并为一次 pip 安装，不额外下载或升级 pip。首次部署仍需下载缺少的软件、运行首次 Hugo 构建和完成证书签发；总耗时取决于 VPS 到各软件源的网络和站点内容量。
+
+### 部署结束自检
+
+安装器分别检查博客首页、后台入口，每个入口各做两次 HTTPS 请求：直连本机 Caddy（保留域名 SNI）和按域名正常解析访问。请求必须通过证书校验并返回 HTTP 200；不跟随跳转。若公开入口检查失败，安装器会显示哪个入口失败、打印最近的探测错误，并将 Caddy/KV 服务日志追加到本次的私有安装日志。检查由 VPS 发起，不等于其他网络或地区已可访问；签发刚开始或 DNS 尚在传播时可稍后复查。使用 `KV_SKIP_CADDY=1` 时跳过 HTTPS 探测，后端健康检查仍执行。

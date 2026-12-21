@@ -6,3 +6,5 @@ navigation:
   sidebar: "サイドバー"
   topbar: "トップバー"
   breadcrumb: "パンくずリスト"
+
+kv_no_posts: "公開された記事はまだありません。"

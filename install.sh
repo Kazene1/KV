@@ -11,7 +11,7 @@
 #        LE_EMAIL=me@example.com KV_ASSUME_YES=1 bash install.sh
 #
 # 常用变量：
-#   BLOG_DOMAIN / ADMIN_DOMAIN   博客与后台域名（留空则用 <IP>.nip.io）
+#   BLOG_DOMAIN / ADMIN_DOMAIN   博客与后台域名（留空各生成 <随机前缀>-<公网IPv4>.nip.io）
 #   LE_EMAIL                     Let's Encrypt 通知邮箱，可留空
 #   KV_HOME                      安装目录，默认 /opt/kv
 #   KV_PORT                      后端监听端口，默认 8080（只监听 127.0.0.1）
@@ -46,6 +46,11 @@ APT_INDEX_READY=0
 INSTALL_LOG=""
 KV_VERBOSE="${KV_VERBOSE:-0}"
 CADDY_OK=1
+BLOG_HTTPS="未检查"
+ADMIN_HTTPS="未检查"
+BLOG_PUBLIC="未检查"
+ADMIN_PUBLIC="未检查"
+SELF_CHECK_OK=0
 BUILD_OK=1
 INSTALL_STAGES=5
 PROGRESS_PID=""
@@ -197,20 +202,18 @@ ask_domains() {
     return
   fi
   if [ -z "$BLOG_DOMAIN" ]; then
-    read -r -p "博客域名（留空自动用 <公网IP>.nip.io）： " BLOG_DOMAIN || true
+    read -r -p "博客域名（留空自动生成随机 nip.io 域名）： " BLOG_DOMAIN || true
   fi
-  if [ -z "$ADMIN_DOMAIN" ] && [ -n "$BLOG_DOMAIN" ]; then
-    local suggestion="admin.${BLOG_DOMAIN}"
-    read -r -p "后台域名（默认 ${suggestion}）： " ADMIN_DOMAIN || true
-    ADMIN_DOMAIN="${ADMIN_DOMAIN:-$suggestion}"
+  if [ -z "$ADMIN_DOMAIN" ]; then
+    read -r -p "后台域名（留空自动生成另一个随机 nip.io 域名）： " ADMIN_DOMAIN || true
   fi
   if [ -z "$LE_EMAIL" ]; then
     read -r -p "证书通知邮箱（可留空）： " LE_EMAIL || true
   fi
   echo
   echo "  安装目录：${KV_HOME}"
-  echo "  博客域名：${BLOG_DOMAIN:-（自动探测）}"
-  echo "  后台域名：${ADMIN_DOMAIN:-（与博客同域 /admin/）}"
+  echo "  博客域名：${BLOG_DOMAIN:-（自动生成 nip.io 域名）}"
+  echo "  后台域名：${ADMIN_DOMAIN:-（自动生成独立 nip.io 域名）}"
   local reply
   # Keep EOF distinct from an intentional blank answer (Enter).
   IFS=$' \t\r' read -r -p "确认开始安装？[Y/n] " reply || die "未收到安装确认（可使用 KV_ASSUME_YES=1 跳过）"
@@ -229,21 +232,41 @@ public_ipv4() {
   return 1
 }
 
+saved_domain() {
+  python3 - "${KV_HOME}/config.json" "$1" <<'PYCONFIG'
+import json, sys
+try:
+    with open(sys.argv[1], encoding="utf-8") as handle:
+        host = json.load(handle).get(sys.argv[2])
+except (OSError, ValueError, AttributeError):
+    host = None
+if isinstance(host, str):
+    print(host.strip())
+PYCONFIG
+}
+
 resolve_domains() {
-  if [ -z "$BLOG_DOMAIN" ]; then
-    local ip
+  local ip slug
+  # Preserve existing addresses on upgrade unless explicitly replaced.
+  if [ "$KV_ALLOW_REINSTALL" = "1" ] && [ -f "${KV_HOME}/config.json" ]; then
+    if [ -z "$BLOG_DOMAIN" ]; then BLOG_DOMAIN="$(saved_domain blog_host)"; fi
+    if [ -z "$ADMIN_DOMAIN" ]; then ADMIN_DOMAIN="$(saved_domain admin_host)"; fi
+  fi
+  if [ -z "$BLOG_DOMAIN" ] || [ -z "$ADMIN_DOMAIN" ]; then
     ip="$(public_ipv4 || true)"
-    if [ -z "$ip" ]; then
-      die "探测不到公网 IP，请手动指定 BLOG_DOMAIN"
+    if ! slug="$(python3 -c 'from ipaddress import IPv4Address; import sys; print(str(IPv4Address(sys.argv[1])).replace(".", "-"))' "$ip" 2>/dev/null)"; then
+      die "探测不到有效的公网 IPv4，请手动指定 BLOG_DOMAIN 和 ADMIN_DOMAIN"
     fi
-    BLOG_DOMAIN="$(printf '%s' "$ip" | tr '.' '-').nip.io"
-    warn "未提供域名，使用 ${BLOG_DOMAIN}（nip.io 需要能解析到本机）"
+    if [ -z "$BLOG_DOMAIN" ]; then
+      BLOG_DOMAIN="blog-$(python3 -c 'import secrets; print(secrets.token_hex(4))')-${slug}.nip.io"
+      warn "未提供博客域名，使用 ${BLOG_DOMAIN}"
+    fi
+    if [ -z "$ADMIN_DOMAIN" ]; then
+      ADMIN_DOMAIN="admin-$(python3 -c 'import secrets; print(secrets.token_hex(4))')-${slug}.nip.io"
+      warn "未提供后台域名，使用 ${ADMIN_DOMAIN}"
+    fi
   fi
-  if [ -z "$ADMIN_DOMAIN" ]; then
-    ADMIN_DOMAIN="admin.${BLOG_DOMAIN}"
-    warn "未提供后台域名，使用 ${ADMIN_DOMAIN}"
-  fi
-  [ "$BLOG_DOMAIN" != "$ADMIN_DOMAIN" ] || die "博客域名与后台域名不能相同"
+  [ "${BLOG_DOMAIN,,}" != "${ADMIN_DOMAIN,,}" ] || die "博客域名与后台域名不能相同"
 }
 
 # ---------------------------------------------------------------- 依赖
@@ -439,6 +462,52 @@ apply_caddy() {
 
 }
 
+check_https_entry() {
+  local host="$1" path="$2" scope="$3" code rc
+  local -a options=(--silent --show-error --noproxy '*' --connect-timeout 2 --max-time 4)
+  if [ "$scope" = 本机 ]; then options+=(--resolve "$host:443:127.0.0.1"); fi
+  printf '\n[HTTPS 自检 · %s] https://%s%s\n' "$scope" "$host" "$path" >> "$INSTALL_LOG"
+  # Do not follow redirects, bypass trust checks or write response bodies to logs.
+  if code="$(curl "${options[@]}" --output /dev/null --write-out '%{http_code}' \
+    "https://${host}${path}" 2>> "$INSTALL_LOG")"; then
+    printf 'HTTP %s\n' "$code" >> "$INSTALL_LOG"
+    if [ "$code" = 200 ]; then printf '%s HTTPS 已验证' "$scope"; return; fi
+    printf '%s返回 HTTP %s' "$scope" "$code"
+  else
+    rc=$?
+    printf 'curl exit=%s\n' "$rc" >> "$INSTALL_LOG"
+    printf '%s HTTPS 尚未验证（curl 退出码 %s）' "$scope" "$rc"
+  fi
+}
+
+check_https_entries() {
+  if [ "$KV_SKIP_CADDY" = 1 ] || [ "$CADDY_OK" != 1 ]; then return 0; fi
+  local admin_host="${ADMIN_DOMAIN:-$BLOG_DOMAIN}" admin_path=/
+  if [ -z "$ADMIN_DOMAIN" ]; then admin_path=/admin/; fi
+  BLOG_HTTPS="$(check_https_entry "$BLOG_DOMAIN" / 本机)"
+  ADMIN_HTTPS="$(check_https_entry "$admin_host" "$admin_path" 本机)"
+  BLOG_PUBLIC="$(check_https_entry "$BLOG_DOMAIN" / 域名访问)"
+  ADMIN_PUBLIC="$(check_https_entry "$admin_host" "$admin_path" 域名访问)"
+  if [ "$BLOG_PUBLIC" = "域名访问 HTTPS 已验证" ] && [ "$ADMIN_PUBLIC" = "域名访问 HTTPS 已验证" ]; then
+    SELF_CHECK_OK=1
+  fi
+}
+
+report_install_diagnostics() {
+  if [ "$CADDY_OK" = 1 ] && [ "$BUILD_OK" = 1 ] &&
+    { [ "$KV_SKIP_CADDY" = 1 ] || [ "$SELF_CHECK_OK" = 1 ]; }; then
+    return 0
+  fi
+  printf '\n--- 部署诊断：最近的安装与探测日志 ---\n' >&2
+  tail -n 20 "$INSTALL_LOG" >&2 || true
+  # Journal output may include existing traffic; save it only to the private installer log.
+  if [ "$KV_SKIP_CADDY" != 1 ]; then
+    journalctl -u caddy -n 40 --no-pager -o short-iso >> "$INSTALL_LOG" 2>&1 || true
+  fi
+  journalctl -u "$SERVICE" -n 25 --no-pager -o short-iso >> "$INSTALL_LOG" 2>&1 || true
+  printf '服务日志已追加到：%s\n' "$INSTALL_LOG" >&2
+}
+
 start_service() {
   run_logged systemctl restart "$SERVICE"
   local waited=0
@@ -464,17 +533,25 @@ raise SystemExit(0 if result.get("ok") else 1)
 }
 
 summary() {
-  if [ "$CADDY_OK" != "1" ] || [ "$BUILD_OK" != "1" ]; then
+  if [ "$CADDY_OK" != "1" ] || [ "$BUILD_OK" != "1" ] ||
+    { [ "$KV_SKIP_CADDY" != 1 ] && [ "$SELF_CHECK_OK" != 1 ]; }; then
     warn "后端已就绪，但以下步骤需要处理："
   else
-    ok "安装完成"
+    ok "安装步骤完成"
   fi
   if [ "$KV_SKIP_CADDY" = "1" ]; then
     printf '  已跳过 Caddy；本地后台：http://127.0.0.1:%s/admin/\n' "$KV_PORT"
   elif [ "$CADDY_OK" != "1" ]; then
     printf '  Caddy 配置未生效：查看日志，修好后执行 sudo kv-site-apply。\n'
   else
-    printf '  博客：https://%s\n  后台：https://%s\n' "$BLOG_DOMAIN" "$ADMIN_DOMAIN"
+    printf '  博客：https://%s\n' "$BLOG_DOMAIN"
+    if [ -n "$ADMIN_DOMAIN" ]; then
+      printf '  后台：https://%s/\n' "$ADMIN_DOMAIN"
+    else
+      printf '  后台：https://%s/admin/\n' "$BLOG_DOMAIN"
+    fi
+    printf '  博客检查：%s；%s\n  后台检查：%s；%s\n' "$BLOG_HTTPS" "$BLOG_PUBLIC" "$ADMIN_HTTPS" "$ADMIN_PUBLIC"
+    printf '  域名访问结果来自 VPS 本身，不代表其他地区已生效。\n'
   fi
   if [ "$BUILD_OK" != "1" ]; then
     printf '  Hugo 构建失败：查看日志，修好后执行 sudo kv build。\n'
@@ -511,14 +588,16 @@ main() {
   stage_begin 5 "配置 Caddy"
   install_caddy
   apply_caddy
+  check_https_entries
   if [ "$KV_SKIP_CADDY" = 1 ]; then
     stage_end "已跳过"
-  elif [ "$CADDY_OK" = 1 ]; then
+  elif [ "$CADDY_OK" = 1 ] && [ "$SELF_CHECK_OK" = 1 ]; then
     stage_end
   else
     stage_end "需处理"
   fi
   summary
+  report_install_diagnostics
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
