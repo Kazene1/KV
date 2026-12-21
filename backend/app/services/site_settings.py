@@ -25,9 +25,6 @@ FIELDS: Dict[str, tuple[type, Any]] = {
     "footer_text": (str, ""),
     "icp": (str, ""),
     "social_links": (list, []),
-    "comments_enabled": (bool, True),
-    "comments_review": (bool, True),
-    "comments_page_size": (int, 20),
     "visits_enabled": (bool, False),
     "visits_retention_days": (int, 90),
 }
@@ -82,8 +79,6 @@ def _validate(key: str, value: Any) -> Any:
             value = FIELDS[key][1]
     elif key == "page_size":
         value = max(1, min(50, value))
-    elif key == "comments_page_size":
-        value = max(5, min(50, value))
     elif key == "visits_retention_days":
         value = max(7, min(730, value))
     elif key == "avatar_media_id":

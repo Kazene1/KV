@@ -3,7 +3,6 @@ import { api, onUnauthorized } from './api.js';
 import { $, $$, esc, toast } from './ui.js';
 import * as account from './views/account.js';
 import * as backup from './views/backup.js';
-import * as comments from './views/comments.js';
 import * as dashboard from './views/dashboard.js';
 import * as editor from './views/editor.js';
 import * as login from './views/login.js';
@@ -18,7 +17,6 @@ const ROUTES = {
   posts: { title: '文章与页面', view: posts },
   editor: { title: '编辑内容', view: editor },
   media: { title: '媒体库', view: media },
-  comments: { title: '评论', view: comments },
   presentation: { title: '公告与友链', view: presentation },
   settings: { title: '站点设置', view: settings },
   visitors: { title: '访问统计与 IP', view: visitors },

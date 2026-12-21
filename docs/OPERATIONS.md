@@ -46,7 +46,7 @@ sudo KV_ALLOW_REINSTALL=1 bash install.sh
 kv backup                    # → /root/kv-backup-YYYYmmdd-HHMMSS.db
 ```
 
-后台「备份 → 下载 JSON 备份」导出内容（设置、文章、标签、评论），适合搬家；
+后台「备份 → 下载 JSON 备份」导出内容（设置、文章、标签），适合搬家；
 「下载数据库快照」是完整 SQLite（含账号哈希），适合整机恢复。
 
 恢复：
@@ -174,7 +174,6 @@ server {
 | 请求体上限 | 20 MB | `middleware/limits.py` |
 | 单张图片 | 15 MB | `core/images.py` |
 | 登录限流 | 8 次 / 5 分钟 | `services/auth.py` |
-| 评论限流 | 5 条 / 10 分钟 / IP | `services/comments.py` |
 | 打点限流 | 30 次 / 分钟 / IP，同页 30 秒去重 | `api/public/stats.py` |
 | 访客记录保留 | 90 天（可在设置里 7–730 调整） | `services/stats.py` |
 | 构建超时 | 180 秒 | `services/hugo.py` |

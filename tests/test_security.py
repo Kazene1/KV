@@ -99,3 +99,11 @@ def test_shared_domain_serves_admin_and_admin_api(admin_client):
     assert admin_client.get("/api/admin/me", headers={"Host": BLOG_HOST}).status_code == 200
     assert admin_client.get("/api/admin/site").json()["admin_url"] == f"https://{BLOG_HOST}/admin/"
     assert "@admin path /admin /admin/* /api/* /media/*" in caddy.render()
+
+
+def test_comment_routes_are_removed(admin_client):
+    for path in ("/api/comments", "/api/admin/comments"):
+        assert admin_client.get(path).status_code == 404
+        assert admin_client.post(path, json={}).status_code in (404, 405)
+    assert "comments" not in admin_client.get("/api/admin/dashboard").json()
+    assert "comments" not in admin_client.get("/api/admin/backup/export").json()

@@ -6,7 +6,7 @@ KV 是 [blog-l-ui](https://github.com/Kazene1/blog-l-ui) 的重写：后台保�
 [cpalau/chirpy-hugo](https://github.com/cpalau/chirpy-hugo) 主题；4 万行「哪里都能改、
 哪里都不敢改」的代码拆成可分层阅读的模块。
 
-- 写作在后台（登录、Markdown、媒体库、评论审核、访客统计、备份）
+- 写作在后台（登录、Markdown、媒体库、访客统计、备份）
 - 阅读在前台（Hugo 生成的纯静态站点，主题是 Chirpy：深浅色、目录、搜索、PWA）
 - 发布 = 保存 → 服务端生成 Markdown → 调用 `hugo` → Caddy 直接托管静态产物
 - 一台 1 核 1G 的 VPS 就能跑：SQLite + 一个 Python 进程，没有 Node 构建链、没有 Redis
@@ -23,14 +23,14 @@ KV 是 [blog-l-ui](https://github.com/Kazene1/blog-l-ui) 的重写：后台保�
                  ┌────▼───────────────────────────────────────────────────────▼────┐
                  │                            Caddy                                │
                  │  /            → site/public（Hugo 产物，静态文件）                  │
-                 │  /api/*       → 127.0.0.1:8080（评论、打点）                        │
+                 │  /api/*       → 127.0.0.1:8080（打点）                        │
                  │  /media/*     → 127.0.0.1:8080（图片，带 ETag 长缓存）              │
                  │  admin 域名   → 127.0.0.1:8080（后台 SPA + /api/admin/*）          │
                  └────┬───────────────────────────────────────────────────────┬────┘
                       │                                                       │
                  ┌────▼─────────────── FastAPI（单进程） ───────────────────────▼────┐
                  │ api/        路由与参数校验（admin / public，两层不互相引用）        │
-                 │ services/   业务逻辑：文章、媒体、评论、设置、统计、备份、Hugo 构建  │
+                 │ services/   业务逻辑：文章、媒体、设置、统计、备份、Hugo 构建  │
                  │ core/       无业务依赖：密码、会话、IP、限流、同源校验、图片嗅探     │
                  │ db.py       SQLite（WAL），全部参数化查询                          │
                  └────┬─────────────────────────────────────────────────────────────┘
@@ -53,16 +53,15 @@ backend/
     settings.py        # 目录布局与 config.json（域名、TLS、初始化授权码）
     db.py  schema.sql  # SQLite 连接池与表结构
     core/              # 无业务依赖的工具（密码、会话、IP、限流、CSRF、图片）
-    services/          # 业务逻辑（文章、媒体、评论、设置、统计、备份、hugo）
+    services/          # 业务逻辑（文章、媒体、设置、统计、备份、hugo）
     api/admin/         # 后台接口（auth、posts、media、comments、visitors…）
-    api/public/        # 公开接口（评论、媒体、打点、健康检查）
+    api/public/        # 公开接口（媒体、打点、健康检查）
     middleware/        # 安全头、主机守卫、封禁、请求体上限
     static/admin/      # 后台 SPA：index.html + css/ + 11 个 ES 模块
   requirements.txt
 site/                  # Hugo 工程（内容由后台生成）
   themes/chirpy-hugo/  # 主题：vendor 自 cpalau/chirpy-hugo，原样保留
-  layouts/_partials/comments/kv.html   # 评论组件（接后台 API）
-  static/assets/kv/    # 评论样式/脚本 + 浏览打点脚本
+  static/assets/kv/    # 浏览打点等脚本
 deploy/systemd/        # kv.service
 scripts/               # kv（运维命令）、kv-site-apply、重置密码、旧站迁移、演示数据、本地预览
 tests/                 # pytest：55 个用例，含架构约束与真实 Hugo 构建
@@ -139,11 +138,10 @@ npm install && npm run ui:smoke           # 后台界面冒烟（jsdom，无浏�
 
 | 模块 | 能力 |
 | --- | --- |
-| 仪表盘 | 发布量、今日/7 天浏览、待审评论、媒体占用、站点构建状态与日志 |
+| 仪表盘 | 发布量、今日/7 天浏览、媒体占用、站点构建状态与日志 |
 | 文章与页面 | Markdown 编辑器、slug、分类、标签、摘要、封面、置顶、草稿/发布 |
 | 媒体库 | 拖拽上传（魔数校验）、自动缩略图、复制 Markdown、删除即清理封面引用 |
-| 评论 | 待审/通过/垃圾、批量操作；前台是 Chirpy 文章页里的原生评论区 |
-| 站点设置 | 标题、副标题、作者、语言、时区、每页数量、页脚、备案号、社交链接、评论开关 |
+| 站点设置 | 标题、副标题、作者、语言、时区、每页数量、页脚、备案号、社交链接 |
 | 域名与构建 | 修改博客/后台域名与 TLS 模式，预览生成的 Caddyfile，手动重建 |
 | 备份 | 内容 JSON 导出/导入、完整 SQLite 快照下载 |
 | 账号 | 改密、会话列表与注销、多管理员、登录记录 |
@@ -165,8 +163,6 @@ npm install && npm run ui:smoke           # 后台界面冒烟（jsdom，无浏�
 
 - 主题文件在 `site/themes/chirpy-hugo/`，是上游的 **只读副本**（含 LICENSE/NOTICE）。
 - 想改样式：在 `site/assets/` 加 SCSS；想改模板：在 `site/layouts/` 里放同名覆盖文件。
-- 评论组件就是覆盖出来的：`site/layouts/_partials/comments/kv.html`，由后台在生成
-  `hugo.yaml` 时把 `params.comments.provider` 设为 `kv` 触发。
 - `site/hugo.yaml`、`site/content/**`、`site/public/**` 都是生成物，不要手改。
 
 ## 安全设计
@@ -177,7 +173,7 @@ npm install && npm run ui:smoke           # 后台界面冒烟（jsdom，无浏�
 - 写操作强制同源校验（Origin/Referer），不存在 CSRF token 遗漏点
 - 上传按文件魔数判类型，文件名由服务端生成；媒体读取经过目录逃逸校验
 - 响应头：`nosniff`、`Referrer-Policy`、`X-Frame-Options`、后台 CSP `frame-ancestors 'none'`
-- 请求体上限 20 MB，评论有频率限制与蜜罐字段，IP 封禁在路由前拦截
+- 请求体上限 20 MB，IP 封禁在路由前拦截
 - 备份文件不含密码哈希；数据库快照含哈希，按机密文件保管
 
 ## 从 blog-l-ui 迁移

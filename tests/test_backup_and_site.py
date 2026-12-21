@@ -125,7 +125,7 @@ def test_generate_writes_expected_files(admin_client):
     text = post_file.read_text(encoding="utf-8")
     assert 'title: "中文标题"' in text
     assert 'categories: ["随笔"]' in text
-    assert "comments: true" in text
+    assert "comments:" not in text
 
     page_file = hugo.PAGES_DIR / "about.md"
     assert page_file.exists()
@@ -133,7 +133,7 @@ def test_generate_writes_expected_files(admin_client):
 
     config = hugo.CONFIG_FILE.read_text(encoding="utf-8")
     assert 'baseURL: "https://blog.example.com/"' in config
-    assert 'provider: "kv"' in config
+    assert 'provider: "kv"' not in config
     assert 'pageRef: "/about/"' in config
     assert 'icon: "fas fa-info-circle"' in config
     assert "noClasses: false" in config
@@ -180,9 +180,9 @@ def test_full_build_renders_post(admin_client):
     assert icon.parent.stat().st_mode & 0o777 == 0o755
     post_page = (public / "posts" / "build-me" / "index.html").read_text(encoding="utf-8")
     assert "Hello" in post_page
-    assert "kv-comments" in post_page
+    assert "kv-comments" not in post_page
     assert "beacon.js" not in post_page
-    assert (public / "assets" / "kv" / "comments.js").exists()
+    assert not (public / "assets" / "kv" / "comments.js").exists()
     assert (public / "assets/js/data/search.json").exists()
     assert (public / "assets/js/data/mathjax.js").exists()
 

@@ -41,7 +41,6 @@ LABELS = {
         "categories": "分类",
         "tags": "标签",
         "about": "关于",
-        "comments": "评论",
         "archive_title": "归档",
     },
     "zh-TW": {
@@ -50,7 +49,6 @@ LABELS = {
         "categories": "分類",
         "tags": "標籤",
         "about": "關於",
-        "comments": "留言",
         "archive_title": "封存",
     },
     "en": {
@@ -59,7 +57,6 @@ LABELS = {
         "categories": "Categories",
         "tags": "Tags",
         "about": "About",
-        "comments": "Comments",
         "archive_title": "Archives",
     },
     "ja": {
@@ -68,7 +65,6 @@ LABELS = {
         "categories": "カテゴリ",
         "tags": "タグ",
         "about": "概要",
-        "comments": "コメント",
         "archive_title": "アーカイブ",
     },
 }
@@ -185,7 +181,6 @@ def _render_config(settings_map: Dict[str, Any], pages: list[dict], friends_titl
     hugo_lang = "ja-JP" if lang == "ja" else lang
     date_locale = f"/assets/kv/dayjs/{lang.lower()}.js" if lang != "en" else ""
     social_links = [item["url"] for item in settings_map.get("social_links") or [] if item.get("url")]
-    comments_on = bool(settings_map.get("comments_enabled"))
     footer = str(settings_map.get("footer_text") or "")
     icp = str(settings_map.get("icp") or "")
     friend_links = [item for item in settings_map.get("friend_links", []) if item["enabled"]]
@@ -292,8 +287,6 @@ def _render_config(settings_map: Dict[str, Any], pages: list[dict], friends_titl
         lines[-1] = "    links: []"
     lines.extend(
         [
-            "  comments:",
-            f"    provider: {_yaml_str('kv' if comments_on else '')}",
             "  kv:",
             f"    api_base: {_yaml_str('')}",
             f"    announcement: {_yaml_str(settings_map.get('announcement') or '')}",
@@ -312,7 +305,7 @@ def _render_config(settings_map: Dict[str, Any], pages: list[dict], friends_titl
     return "\n".join(lines) + "\n"
 
 
-def _post_file(post: Dict[str, Any], comments_on: bool) -> str:
+def _post_file(post: Dict[str, Any]) -> str:
     meta: Dict[str, Any] = {
         "title": post["title"],
         "date": _iso_utc(post["published_at"] or post["created_at"]),
@@ -322,7 +315,6 @@ def _post_file(post: Dict[str, Any], comments_on: bool) -> str:
         "categories": [post["category"]] if post["category"] else [],
         "tags": post["tags"],
         "pin": bool(post["pinned"]),
-        "comments": comments_on,
     }
     if post["cover_media_id"]:
         meta["image"] = f"/media/{post['cover_media_id']}"
@@ -338,7 +330,6 @@ def _page_file(page: Dict[str, Any]) -> str:
         "url": f"/{page['slug']}/",
         "description": page["summary"],
         "layout": "page",
-        "comments": False,
     }
     return _front_matter(meta) + "\n" + page["content"].rstrip() + "\n"
 
@@ -350,7 +341,6 @@ def generate() -> Dict[str, Any]:
 
     site_settings_map = site_settings.load()
     labels = _labels()
-    comments_on = bool(site_settings_map.get("comments_enabled"))
     published = posts.published()
     post_items = [item for item in published if item["kind"] == "post"]
     page_items = [item for item in published if item["kind"] == "page"]
@@ -361,7 +351,7 @@ def generate() -> Dict[str, Any]:
         directory.mkdir(parents=True, exist_ok=True)
 
     for post in post_items:
-        (POSTS_DIR / f"{post['slug']}.md").write_text(_post_file(post, comments_on), encoding="utf-8")
+        (POSTS_DIR / f"{post['slug']}.md").write_text(_post_file(post), encoding="utf-8")
     for page in page_items:
         (PAGES_DIR / f"{page['slug']}.md").write_text(_page_file(page), encoding="utf-8")
 
@@ -369,7 +359,6 @@ def generate() -> Dict[str, Any]:
         _front_matter(
             {
                 "title": labels["posts"],
-                "cascade": {"comments": comments_on, "toc": True},
                 "outputs": ["HTML"],
             }
         ),

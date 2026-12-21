@@ -153,19 +153,6 @@ function renderContent(panel, values) {
         <button class="btn btn--ghost btn--small" type="button" data-action="add-social">添加链接</button>`
       )}
 
-      ${section(
-        '评论',
-        '评论数据存在本站数据库里，前台通过 /api/comments 读写。',
-        `<div class="form-grid">
-          <label class="checkbox"><input type="checkbox" name="comments_enabled" ${values.comments_enabled ? 'checked' : ''}>启用评论</label>
-          <label class="checkbox"><input type="checkbox" name="comments_review" ${values.comments_review ? 'checked' : ''}>新评论需要审核后显示</label>
-          <div class="field field--wide">
-            <label for="comments_page_size">每页评论数</label>
-            <input class="input input--narrow" id="comments_page_size" name="comments_page_size" type="number" min="5" max="50" value="${esc(values.comments_page_size)}">
-          </div>
-        </div>`
-      )}
-
       <div class="toolbar mt-4">
         <button class="btn" type="submit">保存并重新构建</button>
         <span class="muted small">保存后 Hugo 会在后台重建，几秒后前台生效。</span>
@@ -207,9 +194,6 @@ function renderContent(panel, values) {
       avatar_media_id: Number(data.get('avatar_media_id')) || 0,
       footer_text: data.get('footer_text'),
       icp: data.get('icp'),
-      comments_enabled: data.get('comments_enabled') === 'on',
-      comments_review: data.get('comments_review') === 'on',
-      comments_page_size: Number(data.get('comments_page_size')) || 20,
       social_links: socialLinks,
     };
 

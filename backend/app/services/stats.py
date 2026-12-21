@@ -163,7 +163,7 @@ def delete_ban(ban_id: int) -> None:
 
 # ---------------------------------------------------------------- dashboard
 def dashboard() -> Dict[str, Any]:
-    from . import comments, media, posts
+    from . import media, posts
 
     today = clock.today()
     today_row = db.query_one(
@@ -176,7 +176,6 @@ def dashboard() -> Dict[str, Any]:
     authed_rows = db.query("SELECT COUNT(*) AS n FROM sessions WHERE expires_at > ?", (clock.iso_now(),))
     return {
         "posts": posts.counts(),
-        "comments": comments.counts(),
         "media": media.usage(),
         "visits": {
             "today": int(today_row["views"] or 0),
@@ -187,7 +186,6 @@ def dashboard() -> Dict[str, Any]:
             "top_paths": top_paths(14, 6),
         },
         "sessions": int(authed_rows[0]["n"]),
-        "recent_comments": comments.recent(5),
         "recent_logins": [
             dict(row)
             for row in db.query("SELECT ts, username, ip, ok FROM login_log ORDER BY id DESC LIMIT 5")
