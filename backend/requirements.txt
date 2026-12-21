@@ -4,5 +4,3 @@ uvicorn[standard]>=0.29
 python-multipart>=0.0.9   # 文件上传（媒体库）
 # 缩略图；没有 Pillow 时 /media/<id>?thumb=1 会退回到原图
 pillow>=10,<14; python_version >= "3.10"
-
-httpx>=0.27,<1  # Cloudflare API

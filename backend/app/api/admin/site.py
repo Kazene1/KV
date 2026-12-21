@@ -84,7 +84,6 @@ def get_site() -> dict:
             if cfg.admin_host
             else f"{cfg.blog_url}/admin/"
         ),
-        "build": hugo.status(),
         "public_dir": str(settings.SITE_PUBLIC_DIR),
     }
 
@@ -161,13 +160,3 @@ def _update_site(body: SiteBody) -> dict:
 def apply_site() -> dict:
     with _apply_lock:
         return _apply()
-
-
-@router.post("/site/build")
-def build_site() -> dict:
-    return hugo.build("manual", wait=True)
-
-
-@router.get("/site/build/status")
-def build_status() -> dict:
-    return hugo.status()

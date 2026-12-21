@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from . import media, stats
+from . import health, media
 
 router = APIRouter()
 router.include_router(media.router)
-router.include_router(stats.router)
+router.include_router(health.router)

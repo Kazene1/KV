@@ -6,7 +6,7 @@
     core                  无业务依赖的工具：密码、会话、IP、限流、CSRF、图片校验
     services              业务逻辑：文章、媒体、评论、设置、统计、备份、Hugo 构建
     api                   HTTP 路由：admin/ 与 public/
-    middleware            ASGI 中间件：安全头、主机守卫、请求体限制、访客记录
+    middleware            ASGI 中间件：安全头、主机守卫、请求体限制
     main                  create_app()，唯一组装入口
 """
 

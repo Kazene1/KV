@@ -1,24 +1,8 @@
 {{- /* Site-owned footer. The year has a static fallback for no-JS visits. */ -}}
-{{- $social := .Site.Params.social -}}
 {{- $timezone := .Site.Params.footer.timezone | default "UTC" -}}
 {{- /* Parse a date in the site time zone to obtain its Go time.Location. */ -}}
 {{- $location := (time.AsTime "2000-01-01" $timezone).Location -}}
 {{- $year := (now.In $location).Format "2006" -}}
 <footer aria-label="Site Info" class="d-flex flex-column justify-content-center text-muted flex-lg-row justify-content-lg-between align-items-lg-center pb-lg-3">
-  <p>
-    {{- range $i, $part := split (.Site.Params.footer.copyright | default ":year") ":year" -}}
-      {{- if $i -}}<time datetime="{{ $year }}" data-kv-copyright-year="{{ $timezone }}">{{ $year }}</time>{{- end -}}
-      {{- range $j, $text := split $part ":author" -}}
-        {{- if $j -}}
-          {{- if $social.links -}}
-            <a href="{{ index $social.links 0 }}">{{ $social.name }}</a>
-          {{- else -}}
-            {{- $social.name -}}
-          {{- end -}}
-        {{- end -}}
-        {{- $text -}}
-      {{- end -}}
-    {{- end -}}
-    {{- with .Site.Params.footer.icp }} · <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">{{ . }}</a>{{ end -}}
-  </p>
+  <p><time datetime="{{ $year }}" data-kv-copyright-year="{{ $timezone }}">{{ $year }}</time></p>
 </footer>

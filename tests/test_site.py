@@ -11,29 +11,6 @@ import pytest
 from app.services import hugo
 
 
-def test_settings_update_and_validation(admin_client):
-    response = admin_client.put(
-        "/api/admin/settings",
-        json={
-            "values": {
-                "title": "新标题",
-                "lang": "en",
-                "page_size": 99,
-                "social_links": [
-                    {"name": "GitHub", "url": "https://github.com/x"},
-                    {"name": "bad", "url": "javascript:alert(1)"},
-                ],
-            }
-        },
-    )
-    assert response.status_code == 200
-    values = response.json()["values"]
-    assert values["page_size"] == 50
-    assert values["social_links"] == [{"name": "GitHub", "url": "https://github.com/x"}]
-
-    assert admin_client.put("/api/admin/settings", json={"values": {"unknown_key": 1}}).status_code == 400
-
-
 def test_site_config_validation(admin_client):
     assert admin_client.put("/api/admin/site", json={"blog_host": "bad host"}).status_code == 400
     assert (
@@ -146,18 +123,18 @@ def test_build_without_hugo_reports_error(admin_client, monkeypatch):
 
 
 @pytest.mark.skipif(hugo.find_hugo() is None, reason="未安装 hugo")
-def test_footer_build_fallback_uses_site_year_and_preserves_custom_text(admin_client, tmp_path):
-    response = admin_client.put(
-        "/api/admin/settings",
-        json={
-            "values": {
-                "footer_text": "© :year :author · 手工写的 2020",
-                "icp": "测试备案",
-                "timezone": "Asia/Shanghai",
-            }
-        },
-    )
-    assert response.status_code == 200
+def test_build_ignores_retired_display_settings(admin_client, tmp_path):
+    from app import db
+
+    for key, value in {
+        "lang": "ja",
+        "timezone": "UTC",
+        "page_size": "37",
+        "avatar_media_id": "9876",
+        "footer_text": "retired footer :year :author",
+        "icp": "retired icp",
+    }.items():
+        db.execute("INSERT INTO settings (key, value, updated_at) VALUES (?, ?, '')", (key, value))
     hugo.generate()
     proc = subprocess.run(
         [hugo.find_hugo(), "--clock", "2026-12-31T16:00:00Z", "--destination", str(tmp_path)],
@@ -169,32 +146,14 @@ def test_footer_build_fallback_uses_site_year_and_preserves_custom_text(admin_cl
     assert proc.returncode == 0, proc.stderr
     page = (tmp_path / "index.html").read_text(encoding="utf-8")
     assert '<time datetime="2027" data-kv-copyright-year="Asia/Shanghai">2027</time>' in page
-    assert "手工写的 2020" in page
+    assert "retired footer" not in page
+    assert "retired icp" not in page
+    assert "beian.miit.gov.cn" not in page
+    assert "/media/9876" not in page
+    assert "web-app-manifest-192x192.png" in page
     assert "还没有已发布的文章。" in page
-    assert 'href="https://beian.miit.gov.cn/"' in page
-    assert "测试备案" in page
-
-
-@pytest.mark.skipif(hugo.find_hugo() is None, reason="未安装 hugo")
-@pytest.mark.parametrize(
-    ("lang", "html_lang", "categories", "mode_hint"),
-    [
-        ("zh-TW", "zh-tw", "分類", "切換配色"),
-        ("ja", "ja-jp", "カテゴリー", "配色を切り替える"),
-        ("en", "en", "Categories", "Appearance:"),
-    ],
-)
-def test_taxonomy_title_and_mode_label_use_configured_language(
-    admin_client, lang, html_lang, categories, mode_hint
-):
-    response = admin_client.put("/api/admin/settings", json={"values": {"lang": lang}})
-    assert response.status_code == 200
-    result = hugo.build("locale-test", wait=True)
-    assert result["ok"], result.get("output")
-    page = (hugo.SITE_DIR / "public/categories/index.html").read_text(encoding="utf-8")
-    assert f"<html lang={html_lang}>" in page
-    assert f"<h1 class=dynamic-title>{categories}</h1>" in page
-    assert mode_hint in page
+    assert '<html lang="zh-cn">' in page
+    assert "pagerSize: 10" in hugo.CONFIG_FILE.read_text()
 
 
 def test_independent_cloudflare_origins(admin_client, monkeypatch):
@@ -242,3 +201,22 @@ def test_failed_caddy_apply_keeps_admin_on_previous_domain(admin_client, monkeyp
     assert not response.json()["apply"]["ok"]
     assert response.json()["config"]["admin_host"] == ADMIN_HOST
     assert admin_client.get("/api/admin/me").status_code == 200
+
+
+@pytest.mark.skipif(hugo.find_hugo() is None, reason="未安装 hugo")
+def test_old_social_links_and_beacons_do_not_return_after_upgrade(admin_client):
+    from app import db
+
+    for key, value in {
+        "social_links": '[{"name":"Old profile","url":"https://old-profile.example.com/"}]',
+        "email": "legacy@example.com",
+        "visits_enabled": "1",
+    }.items():
+        db.execute("INSERT INTO settings (key, value, updated_at) VALUES (?, ?, '')", (key, value))
+    assert hugo.build("test-retired-social", wait=True)["ok"]
+    public = hugo.SITE_DIR / "public"
+    index = (public / "index.html").read_text()
+    assert "old-profile.example.com" not in index
+    assert "legacy@example.com" not in index
+    assert "beacon.js" not in index
+    assert not (public / "assets/kv/beacon.js").exists()

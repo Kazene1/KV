@@ -300,21 +300,6 @@
   font-size: var(--kv-text-xs);
 }
 
-/* 社交链接一行：名称 + 地址 + 移除 */
-.link-row {
-  display: grid;
-  grid-template-columns: minmax(96px, 0.7fr) minmax(0, 2fr) auto;
-  gap: var(--kv-space-2);
-  align-items: center;
-  margin-bottom: var(--kv-space-2);
-}
-
-@media (max-width: 640px) {
-  .link-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 /* 工作台的首个操作：一张卡片，一个主按钮。 */
 .dashboard-start h3 {
   margin-bottom: var(--kv-space-2);
@@ -337,35 +322,3 @@
   flex: 1 1 12rem;
   margin-bottom: 0;
 }
-
-.traffic-summary {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
-  gap: var(--kv-space-3);
-}
-
-.traffic-summary > div { display: grid; }
-
-.traffic-series {
-  display: grid;
-  gap: var(--kv-space-2);
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.traffic-series li {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: var(--kv-space-2);
-  align-items: center;
-  font-size: var(--kv-text-xs);
-  font-variant-numeric: tabular-nums;
-}
-
-.traffic-series meter {
-  width: 100%;
-  accent-color: var(--kv-color-accent);
-}
-
-.visitor-path { overflow-wrap: anywhere; }

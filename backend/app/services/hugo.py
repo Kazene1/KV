@@ -31,40 +31,8 @@ PAGES_DIR = CONTENT_DIR / "pages"
 CONFIG_FILE = SITE_DIR / "hugo.yaml"
 BUILD_TIMEOUT = 180
 
-LABELS = {
-    "zh-CN": {
-        "posts": "文章",
-        "archives": "归档",
-        "categories": "分类",
-        "tags": "标签",
-        "about": "关于",
-        "archive_title": "归档",
-    },
-    "zh-TW": {
-        "posts": "文章",
-        "archives": "封存",
-        "categories": "分類",
-        "tags": "標籤",
-        "about": "關於",
-        "archive_title": "封存",
-    },
-    "en": {
-        "posts": "Posts",
-        "archives": "Archives",
-        "categories": "Categories",
-        "tags": "Tags",
-        "about": "About",
-        "archive_title": "Archives",
-    },
-    "ja": {
-        "posts": "記事",
-        "archives": "アーカイブ",
-        "categories": "カテゴリ",
-        "tags": "タグ",
-        "about": "概要",
-        "archive_title": "アーカイブ",
-    },
-}
+SITE_TIMEZONE = "Asia/Shanghai"
+LABELS = {"posts": "文章", "archives": "归档", "categories": "分类", "tags": "标签"}
 
 _state_lock = threading.Lock()
 _build_lock = threading.Lock()
@@ -74,15 +42,6 @@ _pending = threading.Event()
 
 
 # ------------------------------------------------------------------ helpers
-def _language_name(lang: str) -> str:
-    return {"zh-CN": "简体中文", "zh-TW": "繁體中文", "en": "English", "ja": "日本語"}.get(lang, lang)
-
-
-def _labels() -> Dict[str, str]:
-    lang = str(site_settings.get("lang") or "zh-CN")
-    return LABELS.get(lang, LABELS["en"])
-
-
 def _iso_utc(value: Optional[str]) -> str:
     """数据库时间（无时区）→ Hugo 认识的 RFC3339 UTC。"""
     text = (value or "").strip()
@@ -127,22 +86,17 @@ def _base_url() -> str:
     return url.rstrip("/") + "/"
 
 
-def _avatar_url() -> str:
-    media_id = int(site_settings.get("avatar_media_id") or 0)
-    return f"/media/{media_id}" if media_id else "/assets/img/favicons/web-app-manifest-192x192.png"
-
-
-def _menus(labels: Dict[str, str], pages: list[dict]) -> list[dict]:
+def _menus(pages: list[dict]) -> list[dict]:
     items = [
         {
-            "name": labels["categories"],
+            "name": LABELS["categories"],
             "pageRef": "/categories/",
             "weight": 1,
             "params": {"icon": "fas fa-stream"},
         },
-        {"name": labels["tags"], "pageRef": "/tags/", "weight": 2, "params": {"icon": "fas fa-tags"}},
+        {"name": LABELS["tags"], "pageRef": "/tags/", "weight": 2, "params": {"icon": "fas fa-tags"}},
         {
-            "name": labels["archives"],
+            "name": LABELS["archives"],
             "pageRef": "/archives/",
             "weight": 3,
             "params": {"icon": "fas fa-archive"},
@@ -161,24 +115,15 @@ def _menus(labels: Dict[str, str], pages: list[dict]) -> list[dict]:
 
 
 def _render_config(settings_map: Dict[str, Any], pages: list[dict]) -> str:
-    labels = _labels()
     # 没配域名（本地开发）时用相对链接，预览换个端口也能点通。
     relative = not settings.config().blog_host
-    lang = str(settings_map.get("lang") or "zh-CN")
-    timezone = str(settings_map.get("timezone") or "Asia/Shanghai")
-    hugo_lang = "ja-JP" if lang == "ja" else lang
-    date_locale = f"/assets/kv/dayjs/{lang.lower()}.js" if lang != "en" else ""
-    social_links = [item["url"] for item in settings_map.get("social_links") or [] if item.get("url")]
-    footer = str(settings_map.get("footer_text") or "")
-    icp = str(settings_map.get("icp") or "")
-
     lines: list[str] = [
-        "# 本文件由 KV 后台生成（设置 → 保存并重新构建），请勿手工编辑。",
+        "# 本文件由 KV 生成，请勿手工编辑。",
         f"baseURL: {_yaml_str(_base_url())}",
         f"title: {_yaml_str(settings_map.get('title') or '我的博客')}",
-        f"defaultContentLanguage: {_yaml_str(hugo_lang.lower())}",
-        f"locale: {_yaml_str(lang)}",
-        f"timeZone: {_yaml_str(timezone)}",
+        'defaultContentLanguage: "zh-cn"',
+        'locale: "zh-CN"',
+        f"timeZone: {_yaml_str(SITE_TIMEZONE)}",
         "enableRobotsTXT: true",
         "enableEmoji: true",
         "hasCJKLanguage: true",
@@ -186,7 +131,7 @@ def _render_config(settings_map: Dict[str, Any], pages: list[dict]) -> str:
         *(["relativeURLs: true"] if relative else []),
         "pagination:",
         "  disableAliases: true",
-        f"  pagerSize: {int(settings_map.get('page_size') or 10)}",
+        "  pagerSize: 10",
         "permalinks:",
         '  posts: "/posts/:contentbasename/"',
         "taxonomies:",
@@ -252,36 +197,15 @@ def _render_config(settings_map: Dict[str, Any], pages: list[dict]) -> str:
         '  theme_mode: ""',
         "  toc: true",
         "  assets:",
-        f"    dayjs_locale: {_yaml_str(date_locale)}",
+        '    dayjs_locale: "/assets/kv/dayjs/zh-cn.js"',
     ]
-    lines.append(f"  avatar: {_yaml_str(_avatar_url())}")
+    lines.append('  avatar: "/assets/img/favicons/web-app-manifest-192x192.png"')
     lines.append("  footer:")
-    lines.append(f"    copyright: {_yaml_str(footer or ':year')}")
-    lines.append(f"    icp: {_yaml_str(icp)}")
-    lines.append(f"    timezone: {_yaml_str(timezone)}")
-    lines.extend(
-        [
-            "  social:",
-            f"    name: {_yaml_str(settings_map.get('author') or '')}",
-            f"    email: {_yaml_str(settings_map.get('email') or '')}",
-            "    links:",
-        ]
-    )
-    if social_links:
-        for link in social_links:
-            lines.append(f"      - {_yaml_str(link)}")
-    else:
-        lines[-1] = "    links: []"
-    lines.extend(
-        [
-            "  kv:",
-            f"    api_base: {_yaml_str('')}",
-            f"    visits_enabled: {'true' if settings_map.get('visits_enabled') else 'false'}",
-        ]
-    )
+    lines.append(f"    timezone: {_yaml_str(SITE_TIMEZONE)}")
+    lines.extend(["  social:", f"    name: {_yaml_str(settings_map.get('author') or '')}"])
     lines.append("menus:")
     lines.append("  main:")
-    for item in _menus(labels, pages):
+    for item in _menus(pages):
         lines.append(f"    - name: {_yaml_str(item['name'])}")
         lines.append(f"      pageRef: {_yaml_str(item['pageRef'])}")
         lines.append(f"      weight: {item['weight']}")
@@ -325,7 +249,6 @@ def generate() -> Dict[str, Any]:
     from . import posts
 
     site_settings_map = site_settings.load()
-    labels = _labels()
     published = posts.published()
     post_items = [item for item in published if item["kind"] == "post"]
     page_items = [item for item in published if item["kind"] == "page"]
@@ -343,7 +266,7 @@ def generate() -> Dict[str, Any]:
     (POSTS_DIR / "_index.md").write_text(
         _front_matter(
             {
-                "title": labels["posts"],
+                "title": LABELS["posts"],
                 "outputs": ["HTML"],
             }
         ),
@@ -352,7 +275,7 @@ def generate() -> Dict[str, Any]:
     (CONTENT_DIR / "archives.md").write_text(
         _front_matter(
             {
-                "title": labels["archive_title"],
+                "title": LABELS["archives"],
                 "layout": "archives",
                 "icon": "fas fa-archive",
                 "order": 3,
@@ -430,7 +353,7 @@ def build(trigger: str = "manual", wait: bool = False) -> Dict[str, Any]:
 
         env = os.environ.copy()
         env["HUGO_CACHEDIR"] = str(settings.DATA_DIR / ".hugo-cache")
-        env.setdefault("TZ", str(site_settings.get("timezone") or "UTC"))
+        env["TZ"] = SITE_TIMEZONE
         command = [hugo, "--minify", "--gc", "--cleanDestinationDir"]
         try:
             proc = subprocess.run(

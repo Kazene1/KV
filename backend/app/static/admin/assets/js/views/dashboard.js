@@ -4,7 +4,7 @@ import { fmtBytes, fmtDate, fmtNumber, pageHead } from '../ui.js';
 
 export async function render(container) {
   const data = await api.get('/api/admin/dashboard');
-  const { posts, media, build, visits } = data;
+  const { posts, media, build } = data;
 
   const buildBadge = build.running
     ? '<span class="badge badge--warn">构建中…</span>'
@@ -37,18 +37,8 @@ export async function render(container) {
       </div>
     </div>
 
-    <section class="card mt-4">
-      <div class="card__head"><h3>访问概况</h3><a class="muted small" href="#/visitors">查看访问统计</a></div>
-      <div class="traffic-summary">
-        <div><span class="stat__label">今日浏览</span><strong class="stat__value">${fmtNumber(visits.today)}</strong></div>
-        <div><span class="stat__label">近 7 天浏览</span><strong class="stat__value">${fmtNumber(visits.week)}</strong></div>
-        <div><span class="stat__label">近 7 天独立 IP</span><strong class="stat__value">${fmtNumber(visits.week_visitors)}</strong></div>
-      </div>
-    </section>
-
     <div class="card mt-4">
         <div class="card__head"><h3>站点构建</h3>${buildBadge}</div>
         <p class="muted">发布或修改内容后，系统会自动重新生成博客。</p>
-        <a class="btn btn--ghost btn--small mt-3" href="#/settings/build">查看构建详情</a>
     </div>`;
 }
