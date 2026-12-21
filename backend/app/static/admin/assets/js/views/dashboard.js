@@ -22,7 +22,6 @@ export async function render(container) {
       <div class="row-actions">
         <a class="btn" href="#/editor">写新文章</a>
         <a class="btn btn--ghost" href="#/posts">管理内容</a>
-        <a class="btn btn--ghost" href="#/presentation">编辑首页公告</a>
       </div>
     </section>
     <div class="grid-cards mt-4">

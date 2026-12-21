@@ -1,8 +1,7 @@
-"""备份导入导出、站点设置与 Hugo 生成/构建。"""
+"""站点设置与 Hugo 生成/构建。"""
 
 from __future__ import annotations
 
-import json
 import re
 import subprocess
 from pathlib import Path
@@ -10,54 +9,6 @@ from pathlib import Path
 import pytest
 
 from app.services import hugo
-
-
-def _seed(admin_client):
-    admin_client.post(
-        "/api/admin/posts",
-        json={"title": "Alpha", "content": "alpha body", "status": "published", "tags": ["x"]},
-    )
-    admin_client.post(
-        "/api/admin/posts",
-        json={"title": "Beta", "content": "beta body", "status": "draft"},
-    )
-
-
-def test_export_import_roundtrip(admin_client):
-    _seed(admin_client)
-    exported = admin_client.get("/api/admin/backup/export").json()
-    assert exported["format"] == "kv-backup"
-    assert len(exported["posts"]) == 2
-
-    imported = admin_client.post(
-        "/api/admin/backup/import?mode=replace",
-        files={"file": ("backup.json", json.dumps(exported), "application/json")},
-    )
-    assert imported.status_code == 200, imported.text
-    assert imported.json()["posts"] == 2
-    posts = admin_client.get("/api/admin/posts").json()
-    assert posts["total"] == 2
-
-
-def test_import_rejects_bad_payload(admin_client):
-    response = admin_client.post(
-        "/api/admin/backup/import",
-        files={"file": ("bad.json", b'{"format":"other"}', "application/json")},
-    )
-    assert response.status_code == 400
-
-    response = admin_client.post(
-        "/api/admin/backup/import",
-        files={"file": ("bad.json", b"not json", "application/json")},
-    )
-    assert response.status_code == 400
-
-
-def test_database_snapshot_download(admin_client):
-    response = admin_client.get("/api/admin/backup/database")
-    assert response.status_code == 200
-    assert response.headers["content-type"] == "application/octet-stream"
-    assert len(response.content) > 1000
 
 
 def test_settings_update_and_validation(admin_client):
@@ -244,48 +195,6 @@ def test_taxonomy_title_and_mode_label_use_configured_language(
     assert f"<html lang={html_lang}>" in page
     assert f"<h1 class=dynamic-title>{categories}</h1>" in page
     assert mode_hint in page
-
-
-def test_replace_saves_previous_database(admin_client, tmp_path, monkeypatch):
-    import sqlite3
-
-    from app import settings
-
-    monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
-    url = "/api/admin/backup/before-replace"
-    assert admin_client.get(url).status_code == 404
-    _seed(admin_client)
-    payload = {"format": "kv-backup", "version": 1, "posts": []}
-    response = admin_client.post(
-        "/api/admin/backup/import?mode=replace",
-        files={"file": ("backup.json", json.dumps(payload), "application/json")},
-    )
-    assert response.status_code == 200, response.text
-    assert admin_client.get("/api/admin/posts").json()["total"] == 0
-    snapshot = admin_client.get(url)
-    assert snapshot.status_code == 200
-    path = tmp_path / "before-replace.db"
-    assert snapshot.content == path.read_bytes()
-    assert path.stat().st_mode & 0o777 == 0o600
-    with sqlite3.connect(path) as conn:
-        assert conn.execute("SELECT title FROM posts ORDER BY title").fetchall() == [("Alpha",), ("Beta",)]
-
-
-def test_replace_is_aborted_if_snapshot_fails(admin_client, monkeypatch):
-    from app.services import backup
-
-    def fail():
-        raise backup.BackupError("无法保存替换前快照，已中止导入")
-
-    _seed(admin_client)
-    monkeypatch.setattr(backup, "save_pre_import_snapshot", fail)
-    payload = {"format": "kv-backup", "version": 1, "posts": []}
-    response = admin_client.post(
-        "/api/admin/backup/import?mode=replace",
-        files={"file": ("backup.json", json.dumps(payload), "application/json")},
-    )
-    assert response.status_code == 400
-    assert admin_client.get("/api/admin/posts").json()["total"] == 2
 
 
 def test_independent_cloudflare_origins(admin_client, monkeypatch):

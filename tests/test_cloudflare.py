@@ -25,9 +25,9 @@ def _setup(admin_client, monkeypatch, tmp_path):
     assert path.stat().st_mode & 0o777 == 0o600
 
 
-def test_token_not_in_export_and_can_be_removed(admin_client, monkeypatch, tmp_path):
+def test_token_not_in_site_settings_and_can_be_removed(admin_client, monkeypatch, tmp_path):
     _setup(admin_client, monkeypatch, tmp_path)
-    assert TOKEN not in admin_client.get("/api/admin/backup/export").text
+    assert TOKEN not in admin_client.get("/api/admin/settings").text
     assert admin_client.delete("/api/admin/cf/token").json() == {"token_set": False, "token_masked": ""}
     assert not (tmp_path / "cloudflare-token").exists()
 

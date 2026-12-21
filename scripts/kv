@@ -5,7 +5,6 @@
 #   kv logs [N]        最近 N 行日志（默认 80）
 #   kv restart         重启后端
 #   kv build           重新构建 Hugo 站点
-#   kv backup [文件]   导出数据库快照（默认 /root/kv-backup-<时间>.db）
 #   kv reset-password  重置管理员密码
 #   kv site apply      重新生成并应用 Caddyfile
 #   kv health          本机健康检查
@@ -73,18 +72,6 @@ print((result.get("output") or "").strip())
 raise SystemExit(0 if result.get("ok") else 1)
 ' )
     ;;
-  backup)
-    need_root
-    need_home
-    target="${1:-/root/kv-backup-$(date +%Y%m%d-%H%M%S).db}"
-    ( cd "${KV_HOME}/backend" && KV_HOME="$KV_HOME" sudo -u kv "$PYTHON" -c "
-from app.services import backup
-import shutil
-path = backup.db_snapshot()
-shutil.copy2(path, '$target')
-print('已导出：$target')
-" )
-    ;;
   reset-password)
     need_root
     exec "${PYTHON}" "${KV_HOME}/scripts/reset-admin-password.py" "$@"
@@ -122,7 +109,7 @@ else:
     fi
     ;;
   -h|--help|help)
-    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
     exit 0
     ;;
   *)

@@ -338,16 +338,6 @@
   margin-bottom: 0;
 }
 
-/* Presentation editor and traffic overview share the existing card tokens. */
-.friend-editor {
-  padding: var(--kv-space-3);
-  margin-top: var(--kv-space-3);
-  border: 1px solid var(--kv-color-border);
-  border-radius: var(--kv-radius-md);
-}
-
-.friend-actions { margin-bottom: 0; }
-
 .traffic-summary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));

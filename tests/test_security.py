@@ -106,4 +106,9 @@ def test_comment_routes_are_removed(admin_client):
         assert admin_client.get(path).status_code == 404
         assert admin_client.post(path, json={}).status_code in (404, 405)
     assert "comments" not in admin_client.get("/api/admin/dashboard").json()
-    assert "comments" not in admin_client.get("/api/admin/backup/export").json()
+
+
+def test_backup_routes_are_removed(admin_client):
+    for endpoint in ("export", "database", "before-replace"):
+        assert admin_client.get(f"/api/admin/backup/{endpoint}").status_code == 404
+    assert admin_client.post("/api/admin/backup/import", json={}).status_code in (404, 405)
