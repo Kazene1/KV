@@ -137,3 +137,48 @@ def _confirm_install(tmp_path, stdin):
         'KV_ASSUME_YES=0 BLOG_DOMAIN=blog.example.com ADMIN_DOMAIN=admin.example.com LE_EMAIL=ops@example.com; ask_domains; echo confirmed',
         stdin=stdin,
     )
+
+
+def test_apt_only_installs_missing_packages_and_reuses_index(tmp_path):
+    result = _run(
+        tmp_path / "install.log",
+        '''PKG=apt
+        dpkg-query() { if [[ ${@: -1} == present ]]; then printf 'install ok installed'; else return 1; fi; }
+        run_logged() { echo "$*"; }
+        pkg_install present
+        pkg_install present missing1
+        pkg_install missing2
+        APT_INDEX_READY=0
+        pkg_install caddy''',
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == [
+        "apt-get update -qq",
+        "apt-get install -y -qq missing1",
+        "apt-get install -y -qq missing2",
+        "apt-get update -qq",
+        "apt-get install -y -qq caddy",
+    ]
+
+
+@pytest.mark.parametrize("prefetch_ok", [True, False])
+def test_prefetch_reuses_download_or_falls_back(tmp_path, prefetch_ok):
+    archive = tmp_path / "source.tar.gz"
+    root = tmp_path / "repo" / "backend"
+    root.mkdir(parents=True)
+    (root / "main.py").write_text("# test fixture\n")
+    subprocess.run(["tar", "-czf", str(archive), "-C", str(tmp_path), "repo"], check=True)
+    result = _run(
+        tmp_path / "install.log",
+        f'''KV_SRC=/nonexistent
+        SOURCE_TMP=$(mktemp -d)
+        trap cleanup_install EXIT
+        ( {'cp ' + shlex.quote(str(archive)) + ' "$SOURCE_TMP/kv.tar.gz"' if prefetch_ok else 'exit 1'} ) &
+        SOURCE_PID=$!
+        http_download() {{ echo fallback; cp {shlex.quote(str(archive))} "$2"; }}
+        fetch_source
+        test -f "$SRC_DIR/backend/main.py"
+        test -z "$SOURCE_PID"''',
+    )
+    assert result.returncode == 0, result.stderr
+    assert ("fallback" in result.stdout) is not prefetch_ok

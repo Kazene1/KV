@@ -199,3 +199,7 @@ sudo install -m 0640 -o root -g caddy ./admin-key.pem /etc/caddy/origin/admin.ke
 到「站点设置 → Cloudflare CDN」验证并保存仅授权目标 Zone 的 API Token：至少需 Zone Read、DNS Edit；管理 SSL/TLS 和「始终使用 HTTPS」需 Zone Settings Edit；读取 Origin Rules 需要相应读取权限。Token 仅保存在本机 `data/cloudflare-token`（0600），不会进入内容备份。逐个域名点击「检测此域名」检查 Zone、DNS 记录和回源规则，然后仅勾选需要绑定的域名，填写各自的 A/AAAA/CNAME 目标并确认。公网 IP 探测只提供出口 IP，NAT 环境需自行核对真正可入站的地址。
 
 非默认回源端口先在「域名与访问」配置 Caddy，再在 Cloudflare 编辑对应 Origin Rule，并放行该端口；KV 会读取规则用于诊断，不会替你创建或覆盖规则。多个同名 A/AAAA/CNAME 记录不会被自动删除或随意覆盖，需要先到 Cloudflare 确认。多项远程修改不是原子操作：如果结果显示部分失败，应先检测当前状态，再重试失败项。不要给后台域名配置 Cloudflare Cache Everything。
+
+### 安装加速
+
+远程安装会在安装系统依赖的同时预取源码；本机已有源码则不下载，预取失败会在正式需要源码时重试。Debian/Ubuntu 只安装缺少的软件包，同一次安装复用 APT 索引，新增 Caddy 仓库后才重新刷新。Python 依赖与缺少的 Hugo 合并为一次 pip 安装，不额外下载或升级 pip。首次部署仍需下载缺少的软件、运行首次 Hugo 构建和完成证书签发；总耗时取决于 VPS 到各软件源的网络和站点内容量。
