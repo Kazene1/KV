@@ -101,6 +101,8 @@ def client(monkeypatch):
         admin_host=ADMIN_HOST,
         https=True,
         tls_mode="auto",
+        blog_public_scheme="inherit",
+        admin_public_scheme="inherit",
         blog_origin_tls="inherit",
         admin_origin_tls="inherit",
         blog_origin_port=0,

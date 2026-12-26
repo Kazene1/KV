@@ -465,6 +465,9 @@ if isinstance(previous, dict) and https == "1":
     for role in ("blog", "admin"):
         host_key, tls_key = f"{role}_host", f"{role}_origin_tls"
         if data[host_key] and data[host_key] == previous.get(host_key):
+            scheme_key = f"{role}_public_scheme"
+            if previous.get(scheme_key) in ("inherit", "http", "https"):
+                data[scheme_key] = previous[scheme_key]
             mode = previous.get(tls_key)
             if mode in ("inherit", "auto", "internal", "origin", "off"):
                 data[tls_key] = mode

@@ -76,7 +76,7 @@ def prune() -> None:
 
 
 def _secure(request: Request | None) -> bool:
-    if settings.config().https:
+    if settings.config().public_scheme("admin") == "https":
         return True
     if request is not None:
         proto = request.headers.get("x-forwarded-proto", "")

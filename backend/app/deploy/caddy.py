@@ -50,7 +50,9 @@ def _site_address(host: str, https: bool, port: int = 0) -> str:
 
 def origin_config(cfg: settings.InstallConfig, role: str) -> tuple[bool, str]:
     mode = cfg.blog_origin_tls if role == "blog" else cfg.admin_origin_tls
-    return (cfg.https, cfg.tls_mode) if mode == "inherit" else (mode != "off", mode)
+    if mode == "inherit":
+        return (cfg.https and cfg.tls_mode != "off", cfg.tls_mode)
+    return (mode != "off", mode)
 
 
 def _tls_line(cfg: settings.InstallConfig, role: str) -> str:
@@ -89,8 +91,8 @@ def _blog_block(cfg: settings.InstallConfig, public_dir: Path, separate_admin: b
     lines.append("\t@mutableAssets path /assets/js/data/* /sw.min.js /app.min.js")
     lines.append('\theader @mutableAssets Cache-Control "no-cache"')
     lines.append('\theader /js/dist/* Cache-Control "public, max-age=604800, immutable"')
-    if cfg.https:
-        lines.append('\theader Strict-Transport-Security "max-age=31536000; includeSubDomains"')
+    if cfg.public_scheme("blog") == "https":
+        lines.append('\theader Strict-Transport-Security "max-age=31536000"')
     lines.append("\tlog {\n\t\toutput stderr\n\t\tformat console\n\t}")
     lines.append("}")
     return "\n".join(lines)
@@ -105,8 +107,8 @@ def _admin_block(cfg: settings.InstallConfig) -> str:
     lines.append(f"\treverse_proxy {upstream}")
     lines.append(SECURITY_HEADERS)
     lines.append(f'\theader Content-Security-Policy "{ADMIN_CSP}"')
-    if cfg.https:
-        lines.append('\theader Strict-Transport-Security "max-age=31536000; includeSubDomains"')
+    if cfg.public_scheme("admin") == "https":
+        lines.append('\theader Strict-Transport-Security "max-age=31536000"')
     lines.append("}")
     return "\n".join(lines)
 

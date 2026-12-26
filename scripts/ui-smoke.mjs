@@ -198,6 +198,9 @@ const CASES = [
     assert(node.querySelector('#tls_mode'), '缺少 TLS 选项');
     assert(node.querySelector('#blog_origin_tls'), '缺少博客回源 TLS');
     assert(node.querySelector('#admin_origin_tls'), '缺少后台回源 TLS');
+    assert(node.querySelector('#blog_public_scheme'), '缺少博客公开协议');
+    assert(node.querySelector('#admin_public_scheme'), '缺少后台公开协议');
+    assert(node.querySelector('#blog_origin_port') && node.querySelector('#admin_origin_port'), '缺少独立回源端口');
   }),
 
   check('账号与安全', async () => {
