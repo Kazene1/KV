@@ -164,7 +164,16 @@ server {
 
 ## Cloudflare 双域名独立回源
 
-到后台「域名与访问」填写两个不同的域名，分别选择「博客回源 TLS」和「后台回源 TLS」。升级前的配置默认选择「沿用默认配置」，不会改变现有监听方式。同域部署时后台与博客共用回源，不能独立设置。开启 Cloudflare 边缘 HTTPS 时，「对外站点使用 HTTPS」应保持勾选，哪怕某个源站使用 HTTP。
+后台「域名与访问」分为博客和后台两组。分别填写域名、公开访问协议、回源 TLS 和回源端口；`0` 使用 HTTP 80 或 HTTPS 443，具体取决于回源协议。后台域名留空时使用博客域名下的 `/admin/`，共用博客配置。旧配置未指定独立协议时沿用全局设置。
+
+| Cloudflare SSL/TLS 模式 | KV 公开访问协议 | KV 回源 TLS |
+| --- | --- | --- |
+| Off（不加密） | HTTP | HTTP 回源 |
+| Flexible | HTTPS | HTTP 回源 |
+| Full | HTTPS | HTTPS；可使用 Caddy 内部证书或其他源站证书 |
+| Full (strict) | HTTPS | 自动公共证书，或自备 Cloudflare Origin CA / Cloudflare 信任的公共证书 |
+
+KV 不会修改 Cloudflare 的远程模式。第三方 CDN 同样按其要求选择 HTTP 或 HTTPS 回源，并在 CDN 控制台指定端口；如果开启严格校验，源站证书必须被该 CDN 信任。**不要把登录后台放在明文回源链路上，推荐 Full (strict) 或第三方等效模式。**
 
 推荐两个域名都在 Cloudflare 使用 **Full (strict)**。每个域名的 Caddy 证书可以不同：例如博客使用自动公共证书，后台使用 Cloudflare Origin CA。Origin CA 只供 Cloudflare 回源验证，浏览器直连不会信任它。在 Cloudflare 生成包含对应域名的证书后，在 VPS 上安装 PEM 证书和私钥（以下以后台为例）：
 
@@ -174,12 +183,14 @@ sudo install -m 0640 -o root -g caddy ./admin.pem /etc/caddy/origin/admin.crt
 sudo install -m 0640 -o root -g caddy ./admin-key.pem /etc/caddy/origin/admin.key
 ```
 
-博客使用 `blog.crt` 和 `blog.key`，权限相同。不要把私钥放进仓库或交给后台。证书部署完成后再在 KV 后台选择对应域名的「Cloudflare Origin CA」并保存应用；更新证书后可点「仅重新应用 Caddy 配置」。
+博客使用 `blog.crt` 和 `blog.key`，权限相同。不要把私钥放进仓库或交给后台。证书部署完成后再在 KV 后台选择对应域名的「自备源站证书」并保存应用；更新证书后可点「仅重新应用 Caddy 配置」。
 
 「域名与访问」仅修改本机；DNS、代理与 Zone 级选项请在 Cloudflare 控制台管理。同一 Cloudflare Zone 的两个主机名默认共享 Zone 的 SSL/TLS 模式；如果确实要混用不同边缘模式，需确认 Cloudflare 支持相应的按主机名规则，或分属不同 Zone。不要为了一个 HTTP 回源域名把整个 Zone 降为 Flexible，也不要让 Flexible 回源访问强制跳转 HTTPS 的源站，否则可能发生重定向循环。
 
 
 非默认回源端口先在「域名与访问」配置 Caddy，再到 Cloudflare 编辑对应的 Origin Rule，并放行该端口。不要给后台域名配置 Cloudflare Cache Everything。如果此前给 KV 配置过 Cloudflare API Token，可在 Cloudflare 控制台撤销旧 Token；升级不会自动修改远程配置。
+
+若后台显示无权应用 Caddy（例如 systemd 禁止提权），不要关闭服务沙箱。在 VPS 上备份并编辑 `/opt/kv/config.json`，分别设置 `blog_public_scheme` / `admin_public_scheme`、`blog_origin_tls` / `admin_origin_tls` 和 `blog_origin_port` / `admin_origin_port`，再执行 `sudo kv-site-apply && sudo kv build`。域名对应的键为 `blog_host` 和 `admin_host`。回源模式支持 `inherit`、`auto`、`origin`、`internal`、`off`。确认 CDN 的回源 Host/SNI 对应 KV 域名，端口已放行；自定义回源端口不会自动变成公开 URL 的端口。
 
 ### 安装加速
 

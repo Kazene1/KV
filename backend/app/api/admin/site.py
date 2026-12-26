@@ -29,6 +29,8 @@ class SiteBody(BaseModel):
     admin_host: Optional[str] = None
     https: Optional[bool] = None
     tls_mode: Optional[str] = None
+    blog_public_scheme: Optional[str] = None
+    admin_public_scheme: Optional[str] = None
     blog_origin_tls: Optional[str] = None
     admin_origin_tls: Optional[str] = None
     blog_origin_port: Optional[int] = Field(default=None, ge=0, le=65535)
@@ -73,17 +75,15 @@ def get_site() -> dict:
         "app_port": cfg.app_port,
         "https": cfg.https,
         "tls_mode": cfg.tls_mode,
+        "blog_public_scheme": cfg.blog_public_scheme,
+        "admin_public_scheme": cfg.admin_public_scheme,
         "blog_origin_tls": cfg.blog_origin_tls,
         "admin_origin_tls": cfg.admin_origin_tls,
         "blog_origin_port": cfg.blog_origin_port,
         "admin_origin_port": cfg.admin_origin_port,
         "email": cfg.email,
         "blog_url": cfg.blog_url,
-        "admin_url": (
-            f"{'https' if cfg.https else 'http'}://{cfg.admin_host}"
-            if cfg.admin_host
-            else f"{cfg.blog_url}/admin/"
-        ),
+        "admin_url": cfg.admin_url,
         "public_dir": str(settings.SITE_PUBLIC_DIR),
     }
 
@@ -111,6 +111,12 @@ def _update_site(body: SiteBody) -> dict:
         if body.tls_mode not in ("auto", "internal", "off"):
             raise HTTPException(status_code=400, detail="TLS 模式只能是 auto / internal / off")
         changes["tls_mode"] = body.tls_mode
+    for field in ("blog_public_scheme", "admin_public_scheme"):
+        scheme = getattr(body, field)
+        if scheme is not None:
+            if scheme not in settings.PUBLIC_SCHEMES:
+                raise HTTPException(status_code=400, detail="无效的公开访问协议")
+            changes[field] = scheme
     for field in ("blog_origin_tls", "admin_origin_tls"):
         mode = getattr(body, field)
         if mode is not None:
@@ -123,7 +129,7 @@ def _update_site(body: SiteBody) -> dict:
             changes[field] = port
     if body.email is not None:
         email = body.email.strip()
-        if email and "@" not in email:
+        if email and not re.fullmatch(r"[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+", email):
             raise HTTPException(status_code=400, detail="邮箱格式不正确")
         changes["email"] = email[:120]
 
@@ -139,11 +145,15 @@ def _update_site(body: SiteBody) -> dict:
     if not admin_host:
         if changes.get("admin_origin_port"):
             raise HTTPException(status_code=400, detail="配置后台回源端口前，请先设置后台域名")
+        if changes.get("admin_public_scheme", "inherit") != "inherit":
+            raise HTTPException(status_code=400, detail="独立设置后台访问协议前，请先设置后台域名")
+        changes["admin_public_scheme"] = "inherit"
         changes["admin_origin_tls"] = "inherit"
         changes["admin_origin_port"] = 0
     if not blog_host and (
         changes.get("blog_origin_tls", current.blog_origin_tls) != "inherit"
         or changes.get("blog_origin_port", current.blog_origin_port)
+        or changes.get("blog_public_scheme", current.blog_public_scheme) != "inherit"
     ):
         raise HTTPException(status_code=400, detail="独立配置博客回源前，请先设置博客域名")
 

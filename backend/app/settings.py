@@ -42,6 +42,7 @@ for _directory in (DATA_DIR, MEDIA_DIR, THUMBS_DIR, SITE_PUBLIC_DIR):
     _directory.mkdir(parents=True, exist_ok=True)
 
 
+PUBLIC_SCHEMES = ("inherit", "http", "https")
 ORIGIN_TLS_MODES = ("inherit", "auto", "internal", "origin", "off")
 
 
@@ -54,6 +55,8 @@ class InstallConfig:
     app_port: int = 8080
     https: bool = True
     tls_mode: str = "auto"  # auto | internal | off
+    blog_public_scheme: str = "inherit"
+    admin_public_scheme: str = "inherit"
     blog_origin_tls: str = "inherit"
     admin_origin_tls: str = "inherit"
     blog_origin_port: int = 0
@@ -61,11 +64,19 @@ class InstallConfig:
     email: str = ""
     setup_token: str = ""
 
+    def public_scheme(self, role: str) -> str:
+        scheme = self.admin_public_scheme if role == "admin" and self.admin_host else self.blog_public_scheme
+        return ("https" if self.https else "http") if scheme == "inherit" else scheme
+
     @property
     def blog_url(self) -> str:
-        if not self.blog_host:
-            return ""
-        return f"{'https' if self.https else 'http'}://{self.blog_host}"
+        return f"{self.public_scheme('blog')}://{self.blog_host}" if self.blog_host else ""
+
+    @property
+    def admin_url(self) -> str:
+        if self.admin_host:
+            return f"{self.public_scheme('admin')}://{self.admin_host}"
+        return f"{self.blog_url}/admin/" if self.blog_url else ""
 
     def as_dict(self) -> dict:
         return {
@@ -74,6 +85,8 @@ class InstallConfig:
             "app_port": self.app_port,
             "https": self.https,
             "tls_mode": self.tls_mode,
+            "blog_public_scheme": self.blog_public_scheme,
+            "admin_public_scheme": self.admin_public_scheme,
             "blog_origin_tls": self.blog_origin_tls,
             "admin_origin_tls": self.admin_origin_tls,
             "blog_origin_port": self.blog_origin_port,
@@ -99,9 +112,9 @@ def _coerce(raw: dict) -> InstallConfig:
         port = 8080
     tls = text("tls_mode", "auto").lower()
 
-    def origin(key: str) -> str:
+    def choice(key: str, options: tuple[str, ...]) -> str:
         value = text(key).lower()
-        return value if value in ORIGIN_TLS_MODES else "inherit"
+        return value if value in options else "inherit"
 
     def origin_port(key: str) -> int:
         value = raw.get(key, 0)
@@ -113,8 +126,10 @@ def _coerce(raw: dict) -> InstallConfig:
         app_port=port if 1 <= port <= 65535 else 8080,
         https=bool(raw.get("https", True)),
         tls_mode=tls if tls in ("auto", "internal", "off") else "auto",
-        blog_origin_tls=origin("blog_origin_tls"),
-        admin_origin_tls=origin("admin_origin_tls"),
+        blog_public_scheme=choice("blog_public_scheme", PUBLIC_SCHEMES),
+        admin_public_scheme=choice("admin_public_scheme", PUBLIC_SCHEMES),
+        blog_origin_tls=choice("blog_origin_tls", ORIGIN_TLS_MODES),
+        admin_origin_tls=choice("admin_origin_tls", ORIGIN_TLS_MODES),
         blog_origin_port=origin_port("blog_origin_port"),
         admin_origin_port=origin_port("admin_origin_port"),
         email=text("email"),

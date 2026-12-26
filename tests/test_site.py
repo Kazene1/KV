@@ -220,3 +220,45 @@ def test_old_social_links_and_beacons_do_not_return_after_upgrade(admin_client):
     assert "legacy@example.com" not in index
     assert "beacon.js" not in index
     assert not (public / "assets/kv/beacon.js").exists()
+
+
+@pytest.mark.parametrize(
+    ("public_scheme", "origin_mode", "address", "tls_line"),
+    [
+        ("http", "off", "http://blog.example.com:8081", ""),
+        ("https", "off", "http://blog.example.com:8081", ""),
+        ("https", "internal", "https://blog.example.com:8081", "tls internal"),
+        ("https", "origin", "https://blog.example.com:8081", "tls /etc/caddy/origin/blog.crt"),
+    ],
+)
+def test_cdn_modes_keep_admin_independent(
+    admin_client, monkeypatch, public_scheme, origin_mode, address, tls_line
+):
+    from app.api.admin import site
+    from app.deploy import caddy
+
+    monkeypatch.setattr(site, "_apply", lambda: {"ok": True})
+    result = admin_client.put(
+        "/api/admin/site",
+        json={
+            "blog_public_scheme": public_scheme,
+            "blog_origin_tls": origin_mode,
+            "blog_origin_port": 8081,
+            "admin_public_scheme": "https",
+            "admin_origin_tls": "auto",
+            "admin_origin_port": 8443,
+        },
+    )
+    assert result.status_code == 200, result.text
+    config = result.json()["config"]
+    assert config["blog_url"] == f"{public_scheme}://blog.example.com"
+    assert config["admin_url"] == "https://admin.example.com"
+    blog, admin = caddy.render().split("\nhttps://admin.example.com:8443 {", 1)
+    assert f"\n{address} {{" in blog
+    if tls_line:
+        assert tls_line in blog
+    else:
+        assert "\ttls " not in blog
+    assert ("Strict-Transport-Security" in blog) == (public_scheme == "https")
+    assert "Strict-Transport-Security" in admin
+    assert "includeSubDomains" not in blog + admin
