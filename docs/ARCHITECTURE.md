@@ -86,14 +86,16 @@ main.py    ── 组装以上所有
 
 ## 5. 前端结构
 
-后台是「无构建步骤」的原生 ES 模块应用，分成四层：
+后台是 React 单页应用。公开博客不使用这套前端。
 
 | 文件 | 职责 |
 | --- | --- |
-| `assets/js/app.js` | 主题、登录态、hash 路由（唯一的入口，ROUTES 是页面清单） |
-| `assets/js/api.js` | fetch 封装：JSON、错误消息、401 回调 |
-| `assets/js/ui.js` | 纯展示工具：转义、格式化、toast、modal、busy、分页 |
-| `assets/js/views/*.js` | 每个页面一个模块，导出 `render(container, ctx)` |
+| `frontend/admin/main.jsx`、`App.jsx` | React 挂载、主题、登录态、hash 路由 |
+| `frontend/admin/*.jsx` | 页面组件、通用表单、通知和弹窗 |
+| `backend/app/static/admin/assets/js/api.js` | fetch 封装：JSON、错误消息、401 回调 |
+| `backend/app/static/admin/assets/react/admin.js` | 预构建生产包；与源码一同提交 |
+
+开发机运行 `npm ci` 和 `npm run ui:build`；CI 用 `npm run ui:check` 校验产物。生产环境无需 Node.js。
 
 样式分成 `tokens → base → components → layout → views` 五层，详见 [DESIGN.md](DESIGN.md)。
 

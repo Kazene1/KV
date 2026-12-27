@@ -105,13 +105,13 @@
   color: var(--kv-color-ink);
 }
 
-.nav a[aria-current='true'] {
+.nav a[aria-current='page'] {
   background: var(--kv-color-accent-soft);
   color: var(--kv-color-accent);
   font-weight: 600;
 }
 
-.nav a[aria-current='true'] svg {
+.nav a[aria-current='page'] svg {
   opacity: 1;
 }
 
@@ -323,6 +323,7 @@
   .topbar__sub,
   .topbar__actions .user { display: none; }
 }
+
 
 /* 新页面和登录卡出现时轻移一次，不持续播放。 */
 @media (prefers-reduced-motion: no-preference) {

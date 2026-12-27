@@ -130,9 +130,14 @@ KV_SITE_DIR=../site ../.venv/bin/python scripts/dev-preview.py --port 3000
 
 ```bash
 .venv/bin/ruff check backend tests        # 静态检查
-.venv/bin/python -m pytest                # 后端 + 架构约束（55 个用例）
-npm install && npm run ui:smoke           # 后台界面冒烟（jsdom，无浏览器）
+.venv/bin/python -m pytest                # 后端 + 架构约束
+npm ci
+npm run ui:check                         # 检查 React 生产包与源码一致
+npm run ui:smoke                         # 后台冒烟（需运行本地后端）
 ```
+
+修改 `frontend/admin/` 后，运行 `npm run ui:build` 并提交更新后的 `backend/app/static/admin/assets/react/admin.js`。
+生产环境直接提供预构建文件，`install.sh` 不需要 Node.js；公开博客仍由 Hugo + Chirpy 构建。
 
 ## 后台能做什么
 

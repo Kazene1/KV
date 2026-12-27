@@ -35,6 +35,7 @@ def status(request: Request) -> dict:
         "authenticated": user is not None,
         "user": user,
         "blog_host": cfg.blog_host,
+        "blog_url": cfg.blog_url,
         "admin_host": cfg.admin_host,
     }
 

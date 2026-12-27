@@ -43,7 +43,7 @@
 | 大包攻击 | 全局 20 MB 请求体上限（含流式计数） | `middleware/limits.py` |
 | 恶意文件 | 上传按魔数白名单判类型，文件名服务端生成；图片重编码 | `core/images.py`、`services/media.py` |
 | 目录穿越 | 媒体只按数字 id 查库再取固定路径；`..` 无法进入路径 | `api/public/media.py` |
-| XSS | 后台 SPA 全部 `esc()` 输出；API 只返回 JSON | `ui.js`、`views/*` |
+| XSS | 后台通过 JSX 文本节点输出用户数据；API 返回 JSON | `frontend/admin/` |
 | 点击劫持 | `X-Frame-Options: SAMEORIGIN`；后台 CSP `frame-ancestors 'none'` | `middleware/security.py` |
 | 内容嗅探 | `X-Content-Type-Options: nosniff` | 同上 |
 
