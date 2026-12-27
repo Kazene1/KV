@@ -40,20 +40,9 @@ def export_comments() -> dict:
 
 ## 2. 加一个设置项
 
-以「首页显示阅读时长」为例，四个文件，缺一个就会「保存了但没生效」。
-
-1. `backend/app/services/site_settings.py`
-   - `FIELDS` 里加 `"show_reading_time": (bool, True)`
-   - 需要裁剪/校验就加 `_validate` 分支
-2. `backend/app/api/admin/settings.py`
-   - 一般不用动（未知键会自动拒绝、已知键走 FIELDS）
-3. 前端 `backend/app/static/admin/assets/js/views/settings.js`
-   - 在「展示与语言」的 `form-grid` 里加一个 `<label class="checkbox">`
-   - 提交时把 `data.get('show_reading_time') === 'on'` 放进 payload
-4. 用它的地方：`backend/app/services/hugo.py` 的 `params` 映射（写进 `hugo.yaml`）
-   或站点模板（`site/layouts/`）
-
-验证：`pytest tests/test_backup_and_site.py -k settings`，再在后台点一次保存看前台。
+站点设置目前只保留「域名与访问」。新增域名参数时，联动检查 `backend/app/settings.py`、
+`backend/app/api/admin/site.py`、`backend/app/deploy/caddy.py` 和 `frontend/admin/Domains.jsx`，
+并测试同域名与独立域名两种部署。
 
 ---
 
@@ -73,23 +62,10 @@ def export_comments() -> dict:
 
 ## 4. 加一个后台页面
 
-1. 建 `backend/app/static/admin/assets/js/views/<name>.js`，导出 `render(container, ctx)`：
-
-```js
-import { api } from '../api.js';
-import { pageHead } from '../ui.js';
-
-export async function render(container, ctx) {
-  const data = await api.get('/api/admin/xxx');
-  container.innerHTML = `${pageHead('标题', '', '这页管什么')}<div class="card">…</div>`;
-}
-```
-
-2. 在 `assets/js/app.js` 的 `ROUTES` 里注册（`test_every_view_module_is_routed` 会检查）。
-3. 在 `index.html` 的侧栏加一条链接，`data-route` 与 `ROUTES` 的 key 一致。
-4. 类名先查 [DESIGN.md](DESIGN.md) 的组件清单；不要写内联 `style`（也会被测试拦）。
-5. 在 `scripts/ui-smoke.mjs` 的 `CASES` 里加一条渲染断言。
-6. 跑 `npm run ui:smoke` 与 `pytest`。
+1. 在 `frontend/admin/` 新建 JSX 页面组件，使用 `shared.jsx` 的请求与表单工具。
+2. 在 `App.jsx` 的 `routes` 中注册；需要侧栏入口时同步更新 `groups`。
+3. 复用 [DESIGN.md](DESIGN.md) 中的组件类名，不写内联样式。
+4. 在 `scripts/ui-smoke.mjs` 加入检查；运行 `npm run ui:build`、`npm run ui:check`、`npm run ui:smoke` 和 `pytest`。
 
 ---
 

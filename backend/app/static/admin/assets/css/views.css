@@ -121,6 +121,7 @@
 /* --------------------------------------------------------------- 媒体库 */
 .upload-zone {
   display: grid;
+  width: 100%;
   gap: var(--kv-space-1);
   justify-items: center;
   padding: var(--kv-space-5);

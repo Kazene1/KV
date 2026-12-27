@@ -221,11 +221,11 @@ def test_admin_markup_classes_are_defined_in_css() -> None:
     css = "\n".join(path.read_text() for path in (APP / "static/admin/assets/css").glob("*.css"))
     defined = set(re.findall(r"\.([a-zA-Z][\w-]*)", css))
 
-    sources = [*JS_DIR.rglob("*.js"), APP / "static/admin/index.html"]
+    sources = [*JS_DIR.rglob("*.js"), APP / "static/admin/index.html", *Path("frontend/admin").glob("*.jsx")]
     used: set[str] = set()
     for path in sources:
         text = path.read_text()
-        values = re.findall(r'class="([^"]*)"', text) + re.findall(r"className = '([^']*)'", text)
+        values = re.findall(r'(?:class|className)="([^"]*)"', text) + re.findall(r"className = '([^']*)'", text)
         for raw in values:
             literal = re.sub(r"\$\{[^}]*\}", " ", raw)  # 动态拼接的部分不算
             used.update(token for token in literal.split() if re.fullmatch(r"[a-z][\w-]*", token))
@@ -234,14 +234,12 @@ def test_admin_markup_classes_are_defined_in_css() -> None:
     assert not missing, f"这些 class 在 CSS 里没有定义（拼写错误或忘了写样式）：{missing}"
 
 
-def test_every_view_module_is_routed() -> None:
-    """每个 views/*.js 都必须在 app.js 的 ROUTES 里注册，避免留下没人用的死文件。"""
-    app_js = (JS_DIR / "app.js").read_text()
-    registered = set(re.findall(r"views/([a-z-]+)\.js", app_js))
-    actual = {path.stem for path in (JS_DIR / "views").glob("*.js")}
-    assert actual == registered, (
-        f"未注册的视图：{sorted(actual - registered)}；注册但不存在：{sorted(registered - actual)}"
-    )
+def test_admin_routes_use_react_components() -> None:
+    root = Path(__file__).resolve().parents[1] / "frontend/admin"
+    app = (root / "App.jsx").read_text()
+    for component in ("Dashboard", "Posts", "Editor", "Media", "Domains", "Account"):
+        assert f"from './{component}.jsx'" in app
+    assert not list((JS_DIR / "views").glob("*.js"))
 
 
 # ----------------------------------------------------------------- 静态资源

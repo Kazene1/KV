@@ -37,7 +37,7 @@ def test_admin_redirect_keeps_public_scheme_and_shell_is_not_cacheable(admin_cli
     response = admin_client.get("http://admin.example.com/admin", follow_redirects=False)
     assert response.status_code == 307
     assert response.headers["location"] == "/admin/"
-    for path in ("/", "/admin/", "/assets/js/app.js"):
+    for path in ("/", "/admin/", "/assets/react/admin.js"):
         response = admin_client.get(path)
         assert response.status_code == 200
         assert response.headers["cache-control"] == "no-store"
